@@ -1,0 +1,11 @@
+process.env.NODE_ENV = 'test';
+process.env.JWT_SECRET = 'test-jwt-secret-with-at-least-32-characters';
+process.env.RATE_LIMIT_ENABLED = 'false';
+process.env.CRON_ENABLED = 'false';
+process.env.MONITORING_RUN_ON_STARTUP = 'false';
+process.env.CORS_ORIGINS = 'http://localhost:4200';
+process.env.RDAP_FALLBACK_BASE_URL = '';
+process.env.EMAIL_FROM = '';
+process.env.SMTP_HOST = '';
+process.env.SUPER_ADMIN_EMAIL = 'super@test.local';
+process.env.SUPER_ADMIN_PASSWORD = 'SuperTest123!';

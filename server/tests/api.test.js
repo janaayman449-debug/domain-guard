@@ -1,0 +1,590 @@
+require('./testEnv');
+const { test, before, after, describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const request = require('supertest');
+const mongoose = require('mongoose');
+const { MongoMemoryServer } = require('mongodb-memory-server');
+const { connectDB, disconnectDB } = require('../src/config/db');
+const { resetBootstrapCache } = require('../src/services/rdap.service');
+
+let mongo;
+let app;
+let mongoUri;
+let superToken;
+let ownerToken;
+let secondToken;
+let workspace1;
+let workspace2;
+let client1;
+let client2;
+let domain1;
+let domain2;
+const originalFetch = globalThis.fetch;
+
+function findSystemMongoBinary() {
+  const root = path.resolve(__dirname, '../.mongo/dist');
+  if (!fs.existsSync(root)) return undefined;
+  const stack = [root];
+  while (stack.length) {
+    const current = stack.pop();
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) stack.push(full);
+      else if (entry.name === 'mongod.exe' || entry.name === 'mongod') return full;
+    }
+  }
+  return undefined;
+}
+
+function jsonResponse(body, status = 200, headers = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json', ...headers },
+  });
+}
+
+before(async () => {
+  mongo = await MongoMemoryServer.create({
+    binary: { systemBinary: findSystemMongoBinary() },
+    instance: { dbName: 'domainguard_test' },
+  });
+  mongoUri = mongo.getUri('domainguard_test');
+  await connectDB(mongoUri);
+  app = require('../src/app');
+
+  const User = require('../src/models/User');
+  await User.create({
+    name: 'Test Super Admin',
+    email: 'super@test.local',
+    password: 'SuperTest123!',
+    role: 'super_admin',
+    status: 'Active',
+  });
+
+  const superLogin = await request(app)
+    .post('/api/auth/login')
+    .send({ email: 'super@test.local', password: 'SuperTest123!' });
+  assert.equal(superLogin.status, 200);
+  superToken = superLogin.body.data.token;
+
+  const first = await request(app).post('/api/auth/register').send({
+    name: 'Owner One',
+    email: 'owner1@test.local',
+    password: 'OwnerPass123!',
+    workspaceName: 'Workspace One',
+  });
+  assert.equal(first.status, 201);
+  ownerToken = first.body.data.token;
+  workspace1 = first.body.data.workspace;
+
+  const second = await request(app).post('/api/auth/register').send({
+    name: 'Owner Two',
+    email: 'owner2@test.local',
+    password: 'OwnerPass123!',
+    workspaceName: 'Workspace Two',
+  });
+  assert.equal(second.status, 201);
+  secondToken = second.body.data.token;
+  workspace2 = second.body.data.workspace;
+});
+
+after(async () => {
+  globalThis.fetch = originalFetch;
+  await disconnectDB();
+  if (mongo) await mongo.stop();
+});
+
+describe('authentication', () => {
+  it('registers and logs in real users with hashed passwords', async () => {
+    const User = require('../src/models/User');
+    const stored = await User.findOne({ email: 'owner1@test.local' }).select('+password');
+    assert.ok(stored.password.startsWith('$2'));
+    assert.notEqual(stored.password, 'OwnerPass123!');
+
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'owner1@test.local', password: 'OwnerPass123!' });
+    assert.equal(login.status, 200);
+    assert.ok(login.body.data.token);
+
+    const me = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(me.status, 200);
+    assert.equal(me.body.data.user.role, 'agency_owner');
+    assert.equal(me.body.data.workspace.id, workspace1.id);
+
+    const wrong = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'owner1@test.local', password: 'WrongPass123!' });
+    assert.equal(wrong.status, 401);
+  });
+
+  it('rejects duplicate registration and bad tokens', async () => {
+    const duplicate = await request(app).post('/api/auth/register').send({
+      name: 'Duplicate',
+      email: 'owner1@test.local',
+      password: 'OwnerPass123!',
+      workspaceName: 'Duplicate Workspace',
+    });
+    assert.equal(duplicate.status, 409);
+
+    const unauthorized = await request(app).get('/api/clients');
+    assert.equal(unauthorized.status, 401);
+  });
+
+  it('updates profile and password', async () => {
+    const profile = await request(app)
+      .put('/api/auth/me')
+      .set('Authorization', `Bearer ${secondToken}`)
+      .send({ name: 'Owner Two Updated' });
+    assert.equal(profile.status, 200);
+    assert.equal(profile.body.data.user.name, 'Owner Two Updated');
+
+    const password = await request(app)
+      .put('/api/auth/password')
+      .set('Authorization', `Bearer ${secondToken}`)
+      .send({ currentPassword: 'OwnerPass123!', newPassword: 'NewPass456!' });
+    assert.equal(password.status, 200);
+
+    const oldLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'owner2@test.local', password: 'OwnerPass123!' });
+    assert.equal(oldLogin.status, 401);
+
+    const newLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'owner2@test.local', password: 'NewPass456!' });
+    assert.equal(newLogin.status, 200);
+    secondToken = newLogin.body.data.token;
+  });
+});
+
+describe('clients and domains', () => {
+  it('creates, searches, updates and reads clients', async () => {
+    const create = await request(app)
+      .post('/api/clients')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        name: 'Lena Ortiz',
+        company: 'Ortiz Commerce',
+        email: 'lena@ortiz.example',
+        phone: '+1 415 555 0142',
+        notes: 'Priority client',
+      });
+    assert.equal(create.status, 201);
+    client1 = create.body.data.client;
+    assert.equal(typeof client1.workspaceId, 'string');
+    assert.equal(client1.workspaceId, workspace1.id);
+
+    const second = await request(app)
+      .post('/api/clients')
+      .set('Authorization', `Bearer ${secondToken}`)
+      .send({ name: 'Other Client', company: 'Other Company', email: 'other@example.com' });
+    assert.equal(second.status, 201);
+    client2 = second.body.data.client;
+
+    const search = await request(app)
+      .get('/api/clients?q=ortiz')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(search.status, 200);
+    assert.equal(search.body.data.clients.length, 1);
+    assert.equal(search.body.data.clients[0].domainCount, 0);
+
+    const update = await request(app)
+      .put(`/api/clients/${client1.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ company: 'Ortiz Commerce Updated' });
+    assert.equal(update.status, 200);
+    assert.equal(update.body.data.client.company, 'Ortiz Commerce Updated');
+
+    const get = await request(app)
+      .get(`/api/clients/${client1.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(get.status, 200);
+    assert.equal(get.body.data.client.id, client1.id);
+  });
+
+  it('creates domains, derives expiry state and rejects duplicates', async () => {
+    const expiring = new Date(Date.now() + 20 * 24 * 60 * 60 * 1000).toISOString();
+    const create = await request(app)
+      .post('/api/domains')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        name: 'Example.COM',
+        clientId: client1.id,
+        registrar: 'Example Registrar',
+        expirationDate: expiring,
+      });
+    assert.equal(create.status, 201);
+    domain1 = create.body.data.domain;
+    assert.equal(domain1.name, 'example.com');
+    assert.equal(domain1.domainStatus, 'Expiring Soon');
+    assert.equal(domain1.expiryConfidence, 'unverified');
+    assert.equal(typeof domain1.workspaceId, 'string');
+    assert.equal(domain1.workspaceId, workspace1.id);
+
+    const second = await request(app)
+      .post('/api/domains')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        name: 'example.org',
+        clientId: client1.id,
+        expirationDate: new Date(Date.now() + 120 * 24 * 60 * 60 * 1000).toISOString(),
+      });
+    assert.equal(second.status, 201);
+    domain2 = second.body.data.domain;
+    assert.equal(domain2.domainStatus, 'Active');
+
+    const duplicate = await request(app)
+      .post('/api/domains')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'example.com', clientId: client1.id });
+    assert.equal(duplicate.status, 409);
+
+    const filtered = await request(app)
+      .get('/api/domains?domainStatus=Expiring%20Soon&sortBy=name&sortOrder=asc')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(filtered.status, 200);
+    assert.equal(filtered.body.data.domains.length, 1);
+
+    const detail = await request(app)
+      .get(`/api/domains/${domain1.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(detail.status, 200);
+    assert.equal(detail.body.data.domain.id, domain1.id);
+    assert.ok(Array.isArray(detail.body.data.recentMonitoring));
+  });
+
+  it('manually updates the expiry date without claiming verification', async () => {
+    const newExpiry = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString();
+    const response = await request(app)
+      .patch(`/api/domains/${domain1.id}/expiry`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ expirationDate: newExpiry });
+    assert.equal(response.status, 200);
+    assert.equal(response.body.data.domain.expiryConfidence, 'unverified');
+    assert.equal(response.body.data.domain.expirationSource, 'manual');
+  });
+});
+
+describe('workspace isolation and roles', () => {
+  it('prevents cross-workspace reads and ignores forged workspace ids', async () => {
+    const client = await request(app)
+      .get(`/api/clients/${client1.id}`)
+      .set('Authorization', `Bearer ${secondToken}`);
+    assert.equal(client.status, 404);
+
+    const domain = await request(app)
+      .get(`/api/domains/${domain1.id}`)
+      .set('Authorization', `Bearer ${secondToken}`);
+    assert.equal(domain.status, 404);
+
+    const list = await request(app)
+      .get(`/api/domains?workspaceId=${workspace1.id}`)
+      .set('Authorization', `Bearer ${secondToken}`);
+    assert.equal(list.status, 200);
+    assert.equal(list.body.data.domains.length, 0);
+
+    const update = await request(app)
+      .put(`/api/clients/${client1.id}`)
+      .set('Authorization', `Bearer ${secondToken}`)
+      .send({ company: 'Hacked' });
+    assert.equal(update.status, 404);
+  });
+
+  it('requires an explicit workspace for super admin tenant access', async () => {
+    const missing = await request(app)
+      .get('/api/domains')
+      .set('Authorization', `Bearer ${superToken}`);
+    assert.equal(missing.status, 400);
+
+    const scoped = await request(app)
+      .get('/api/domains')
+      .set('Authorization', `Bearer ${superToken}`)
+      .set('X-Workspace-Id', workspace1.id);
+    assert.equal(scoped.status, 200);
+    assert.equal(scoped.body.data.domains.length, 2);
+
+    const deniedAdmin = await request(app)
+      .get('/api/admin/overview')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(deniedAdmin.status, 403);
+
+    const adminOverview = await request(app)
+      .get('/api/admin/overview')
+      .set('Authorization', `Bearer ${superToken}`);
+    assert.equal(adminOverview.status, 200);
+    assert.equal(adminOverview.body.data.stats.workspaces, 2);
+    assert.equal(adminOverview.body.data.stats.domains, 2);
+  });
+
+  it('restricts client and domain deletion to agency owners', async () => {
+    const User = require('../src/models/User');
+    await User.create({
+      name: 'Staff Person',
+      email: 'staff1@test.local',
+      password: 'StaffPass123!',
+      role: 'staff',
+      workspaceId: workspace1.id,
+      status: 'Active',
+    });
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'staff1@test.local', password: 'StaffPass123!' });
+    const staffToken = login.body.data.token;
+
+    const deleteDomain = await request(app)
+      .delete(`/api/domains/${domain2.id}`)
+      .set('Authorization', `Bearer ${staffToken}`);
+    assert.equal(deleteDomain.status, 403);
+
+    const createDomain = await request(app)
+      .post('/api/domains')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ name: 'staff-created.org', clientId: client1.id });
+    assert.equal(createDomain.status, 201, JSON.stringify(createDomain.body));
+    await request(app)
+      .delete(`/api/domains/${createDomain.body.data.domain.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+  });
+});
+
+describe('dashboard, renewals and notifications', () => {
+  it('calculates dashboard statistics from MongoDB records', async () => {
+    const response = await request(app)
+      .get('/api/dashboard/summary')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(response.status, 200);
+    assert.equal(response.body.data.dashboard.stats.totalDomains, 2);
+    assert.equal(response.body.data.dashboard.stats.totalClients, 1);
+    assert.equal(response.body.data.dashboard.stats.expiringDomains, 1);
+    assert.ok(response.body.data.dashboard.renewals.Upcoming >= 1);
+  });
+
+  it('enforces the real renewal workflow and updates expiry on renewal', async () => {
+    const steps = ['Client Notified', 'Awaiting Approval', 'Payment Pending'];
+    for (const status of steps) {
+      const response = await request(app)
+        .put(`/api/renewals/${domain1.id}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ status, note: `Moved to ${status}` });
+      assert.equal(response.status, 200);
+    }
+
+    const invalid = await request(app)
+      .put(`/api/renewals/${domain1.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ status: 'Upcoming' });
+    assert.equal(invalid.status, 409);
+
+    const renewedExpiry = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+    const renewed = await request(app)
+      .put(`/api/renewals/${domain1.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ status: 'Renewed', note: 'Client paid', newExpirationDate: renewedExpiry });
+    assert.equal(renewed.status, 200);
+    assert.equal(renewed.body.data.domain.renewalStatus, 'Renewed');
+    assert.equal(renewed.body.data.domain.expiryConfidence, 'verified');
+    assert.equal(renewed.body.data.domain.expirationSource, 'renewal');
+    assert.equal(renewed.body.data.domain.domainStatus, 'Active');
+
+    const history = await request(app)
+      .get(`/api/renewals/${domain1.id}/history`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(history.status, 200);
+    assert.equal(history.body.data.history.length, 4);
+
+    const note = await request(app)
+      .patch(`/api/renewals/${domain1.id}/note`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ note: 'Invoice archived.' });
+    assert.equal(note.status, 200);
+    assert.equal(note.body.data.record.note, 'Invoice archived.');
+  });
+
+  it('creates duplicate-safe notifications and updates read state', async () => {
+    const { createNotification } = require('../src/services/notification.service');
+    const payload = {
+      workspaceId: workspace1.id,
+      domainId: domain2.id,
+      type: 'system',
+      title: 'Test notification',
+      message: 'Stored in MongoDB.',
+      uniqueKey: `${workspace1.id}:test:${domain2.id}`,
+    };
+    const first = await createNotification(payload);
+    const second = await createNotification(payload);
+    assert.equal(first.created, true);
+    assert.equal(second.created, false);
+
+    const list = await request(app)
+      .get('/api/notifications?unread=true')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(list.status, 200);
+    assert.ok(list.body.data.notifications.length >= 1);
+    const notification = list.body.data.notifications[0];
+    assert.equal(notification.emailStatus, 'not_configured');
+
+    const read = await request(app)
+      .put(`/api/notifications/${notification.id}/read`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(read.status, 200);
+
+    const all = await request(app)
+      .put('/api/notifications/read-all')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(all.status, 200);
+  });
+});
+
+describe('RDAP monitoring and jobs', () => {
+  it('performs successful live-RDAP-compatible checks and persists history', async () => {
+    const create = await request(app)
+      .post('/api/domains')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'rdap-success.com', clientId: client1.id });
+    assert.equal(create.status, 201, JSON.stringify(create.body));
+    const id = create.body.data.domain.id;
+    const expiry = new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString();
+
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('data.iana.org')) {
+        return jsonResponse({ services: [[['com'], ['https://rdap.test/']]] });
+      }
+      return jsonResponse({
+        ldhName: 'RDAP-SUCCESS.COM',
+        status: ['active'],
+        events: [{ eventAction: 'expiration', eventDate: expiry }],
+        entities: [
+          {
+            roles: ['registrar'],
+            vcardArray: ['vcard', [['fn', {}, 'text', 'Test Registrar']]],
+          },
+        ],
+      });
+    };
+    resetBootstrapCache();
+
+    const response = await request(app)
+      .post(`/api/domains/${id}/check`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(response.status, 200);
+    assert.equal(response.body.data.outcome, 'success');
+    assert.equal(response.body.data.domain.expiryConfidence, 'verified');
+    assert.equal(response.body.data.domain.expirationSource, 'rdap');
+    assert.equal(response.body.data.domain.registrar, 'Test Registrar');
+
+    const detail = await request(app)
+      .get(`/api/domains/${id}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(detail.body.data.recentMonitoring.length, 1);
+    assert.equal(detail.body.data.recentMonitoring[0].outcome, 'success');
+  });
+
+  it('records RDAP rate limits without inventing expiry dates', async () => {
+    const create = await request(app)
+      .post('/api/domains')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'rdap-failure.com', clientId: client1.id });
+    const id = create.body.data.domain.id;
+
+    globalThis.fetch = async () => jsonResponse({ error: 'rate limited' }, 429, { 'retry-after': '60' });
+    const response = await request(app)
+      .post(`/api/domains/${id}/check`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(response.status, 503);
+    assert.equal(response.body.error.code, 'RDAP_RATE_LIMITED');
+    assert.equal(response.body.data.domain.expirationDate, null);
+
+    const detail = await request(app)
+      .get(`/api/domains/${id}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(detail.body.data.domain.expirationDate, null);
+    assert.equal(detail.body.data.domain.monitoringStatus, 'Failed');
+    assert.equal(detail.body.data.recentMonitoring[0].errorCode, 'RDAP_RATE_LIMITED');
+  });
+
+  it('runs the monitoring and notification jobs from the admin API', async () => {
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('data.iana.org')) {
+        return jsonResponse({ services: [[['com'], ['https://rdap.test/']]] });
+      }
+      const expiry = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
+      return jsonResponse({
+        events: [{ eventAction: 'expiration', eventDate: expiry }],
+        entities: [],
+      });
+    };
+    resetBootstrapCache();
+
+    const monitoring = await request(app)
+      .post('/api/admin/jobs/monitoring')
+      .set('Authorization', `Bearer ${superToken}`)
+      .send({ limit: 2 });
+    assert.equal(monitoring.status, 200);
+    assert.ok(monitoring.body.data.summary.checked >= 1);
+
+    const notifications = await request(app)
+      .post('/api/admin/jobs/notifications')
+      .set('Authorization', `Bearer ${superToken}`);
+    assert.equal(notifications.status, 200);
+    assert.ok(notifications.body.data.summary.scanned >= 1);
+
+    const firstCreated = notifications.body.data.summary.created;
+    const second = await request(app)
+      .post('/api/admin/jobs/notifications')
+      .set('Authorization', `Bearer ${superToken}`);
+    assert.equal(second.body.data.summary.created, 0);
+    assert.ok(firstCreated >= 0);
+  });
+});
+
+describe('reports and persistence', () => {
+  it('returns database-backed reports and CSV exports', async () => {
+    const domains = await request(app)
+      .get('/api/reports/domains')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(domains.status, 200);
+    assert.ok(domains.body.data.report.rows.length >= 3);
+
+    const expiring = await request(app)
+      .get('/api/reports/expiring')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(expiring.status, 200);
+    assert.ok(expiring.body.data.report.summary.totalDomains >= 0);
+
+    const renewals = await request(app)
+      .get('/api/reports/renewals')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(renewals.status, 200);
+    assert.ok(renewals.body.data.report.summary.Renewed >= 1);
+
+    const csv = await request(app)
+      .get('/api/reports/export/domains')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(csv.status, 200);
+    assert.match(csv.headers['content-type'], /text\/csv/);
+    assert.match(csv.text, /domain,client/);
+    assert.match(csv.text, /rdap-success\.com/);
+  });
+
+  it('keeps records after a database reconnect', async () => {
+    await disconnectDB();
+    await connectDB(mongoUri);
+    assert.equal(mongoose.connection.readyState, 1);
+
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'owner1@test.local', password: 'OwnerPass123!' });
+    assert.equal(login.status, 200);
+
+    const response = await request(app)
+      .get(`/api/domains/${domain1.id}`)
+      .set('Authorization', `Bearer ${login.body.data.token}`);
+    assert.equal(response.status, 200);
+    assert.equal(response.body.data.domain.id, domain1.id);
+  });
+});
