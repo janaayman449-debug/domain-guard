@@ -29,9 +29,9 @@
   --radius: 18px;
   --radius-lg: 26px;
   --shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
-  --font: 'Manrope', system-ui, -apple-system, sans-serif;
-  --display: 'Syne', 'Manrope', sans-serif;
-  --mono: 'JetBrains Mono', 'Consolas', monospace;
+  --font: 'Inter', system-ui, -apple-system, sans-serif;
+  --display: 'Space Grotesk', 'Inter', sans-serif;
+  --mono: 'IBM Plex Mono', 'Consolas', monospace;
   --sidebar-w: 272px;
   --sidebar-collapsed: 78px;
   --transition: 200ms cubic-bezier(.2,.8,.2,1);

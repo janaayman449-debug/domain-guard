@@ -1,7 +1,24 @@
 <div class="dg-page">
   <div class="dg-page-header">
-    <div><h1 class="dg-page-title">Renewal Operations</h1><p class="dg-page-sub mono" style="font-size:.82rem">Enforced workflow transitions, notes, and deadlines from MongoDB.</p></div>
+    <div><h1 class="dg-page-title">Renewal Operations</h1><p class="dg-page-sub mono" style="font-size:.82rem">Track client notifications, approvals, payment, and the final registrar renewal.</p></div>
   </div>
+  <section class="renewal-guide" aria-label="Renewal workflow guide">
+    <div class="guide-intro">
+      <span class="guide-kicker">Renewal workflow</span>
+      <h2>How renewal works</h2>
+      <p>DomainGuard tracks the process. It does not charge the client or renew with the registrar for you.</p>
+    </div>
+    <div class="guide-steps">
+      @for (s of statuses; track s; let i = $index) {
+        <div class="guide-step">
+          <span class="guide-num">0{{ i + 1 }}</span>
+          <strong>{{ s }}</strong>
+          <small>{{ statusHint(s) }}</small>
+        </div>
+      }
+    </div>
+    <p class="guide-note"><strong>To complete:</strong> renew at your registrar, then open the domain and advance it to <strong>Renewed</strong>. Enter the confirmed new expiration date; DomainGuard updates the expiry, records the history, and keeps the audit trail.</p>
+  </section>
   <div class="dg-grid" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:1rem">
     @for (s of statuses; track s) { <div class="dg-card" style="padding:.8rem"><div class="muted small">{{ s }}</div><div style="font-size:1.35rem;font-weight:800">{{ byStatus(s).length }}</div></div> }
   </div>
@@ -19,7 +36,7 @@
           <td>{{ fmt(d.expirationDate) }} <div class="muted small">{{ deadlineText(d.expirationDate) }}</div></td>
           <td><dg-badge [value]="d.renewalStatus" /></td>
           <td class="muted small" style="max-width:240px">{{ d.renewalNotes || '—' }}</td>
-          <td><div class="dg-toolbar"><button class="dg-btn sm" (click)="openUpdate(d)" [disabled]="d.renewalStatus==='Renewed'">Advance Status</button><button class="dg-btn sm ghost" (click)="openHistory(d)">History</button></div></td>
+          <td><div class="dg-toolbar"><button class="dg-btn sm" (click)="openUpdate(d)" [disabled]="d.renewalStatus==='Renewed'">Update Renewal</button><button class="dg-btn sm ghost" (click)="openHistory(d)">History</button></div></td>
         </tr>
       } @empty { <tr><td colspan="6"><div class="dg-empty">No renewal records match the filters.</div></td></tr> }
     </tbody></table>
@@ -27,15 +44,15 @@
 </div>
 @if (editing()) {
   <div class="dg-modal-backdrop" (click)="editing.set(null)"><div class="dg-modal" style="width:min(560px,100%)" (click)="$event.stopPropagation()">
-    <div class="dg-modal-header"><h2 style="margin:0;font-size:1.05rem">Advance Renewal — <span class="mono">{{ editing()!.name }}</span></h2><button class="dg-btn sm ghost" (click)="editing.set(null)">×</button></div>
+    <div class="dg-modal-header"><h2 style="margin:0;font-size:1.05rem">Update Renewal — <span class="mono">{{ editing()!.name }}</span></h2><button class="dg-btn sm ghost" (click)="editing.set(null)">×</button></div>
     <form (ngSubmit)="saveUpdate()"><div class="dg-modal-body dg-grid" style="gap:.75rem">
       <div class="muted small mono">CURRENT: {{ editing()!.renewalStatus }} → NEXT: {{ editStatus }}</div>
       <div class="dg-field"><label class="dg-label">Next Workflow Status</label><select class="dg-select" name="status" [(ngModel)]="editStatus">@for(s of nextStatuses();track s){<option [value]="s">{{s}}</option>}</select></div>
       @if (editStatus === 'Renewed') {
-        <div class="dg-field"><label class="dg-label">Confirmed New Expiration Date</label><input class="dg-input" name="newExpiry" [(ngModel)]="editExpiry" type="date" required /><div class="muted small">Required to confirm renewal. The date must be in the future and later than the current expiry.</div></div>
+        <div class="dg-field"><label class="dg-label">Confirmed New Expiration Date</label><input class="dg-input" name="newExpiry" [(ngModel)]="editExpiry" type="date" required /><div class="muted small">Renew at the registrar first, then enter the new expiry shown there. The date must be in the future and later than the current expiry.</div></div>
       }
       <div class="dg-field"><label class="dg-label">Renewal Notes</label><textarea class="dg-textarea" name="note" [(ngModel)]="editNote" rows="3" placeholder="Add context, client communication, approval/payment details…"></textarea></div>
-    </div><div class="dg-modal-footer"><button type="button" class="dg-btn" (click)="editing.set(null)" [disabled]="saving()">Cancel</button><button class="dg-btn primary" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save Transition' }}</button></div></form>
+    </div><div class="dg-modal-footer"><button type="button" class="dg-btn" (click)="editing.set(null)" [disabled]="saving()">Cancel</button><button class="dg-btn primary" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save Renewal Step' }}</button></div></form>
   </div></div>
 }
 @if (historyDomain()) {

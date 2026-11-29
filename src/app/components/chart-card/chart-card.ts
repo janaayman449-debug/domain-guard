@@ -26,10 +26,10 @@ export class ChartCardComponent implements AfterViewInit, OnChanges, OnDestroy {
     (cfg.options as any).maintainAspectRatio = false;
     if (prefersReduced) (cfg.options as any).animation = false;
     (cfg.options as any).plugins ??= {};
-    (cfg.options as any).plugins.legend ??= { labels: { color: '#9aa7c7', font: { family: "'JetBrains Mono', monospace", size: 11 } } };
+    (cfg.options as any).plugins.legend ??= { labels: { color: '#9aa7c7', font: { family: "'IBM Plex Mono', monospace", size: 11 } } };
     if ((cfg as any).options?.scales) {
       for (const s of Object.values((cfg as any).options.scales) as any[]) {
-        s.ticks = { ...(s.ticks||{}), color: '#7f8bb0', font: { family: "'JetBrains Mono', monospace", size: 10 } };
+        s.ticks = { ...(s.ticks||{}), color: '#7f8bb0', font: { family: "'IBM Plex Mono', monospace", size: 10 } };
         s.grid = { ...(s.grid||{}), color: 'rgba(148,163,255,.075)' };
         s.border = { ...(s.border||{}), color: 'rgba(148,163,255,.13)' };
       }

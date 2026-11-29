@@ -16,6 +16,14 @@ const NEXT_STATUS: Record<RenewalStatus, RenewalStatus[]> = {
   Renewed: [],
 };
 
+const STATUS_HINTS: Record<RenewalStatus, string> = {
+  Upcoming: 'Expiry is tracked. Notify the client.',
+  'Client Notified': 'Client knows. Wait for their approval.',
+  'Awaiting Approval': 'Approval pending before payment.',
+  'Payment Pending': 'Payment is being collected.',
+  Renewed: 'Registrar renewal confirmed with a new expiry.',
+};
+
 @Component({
   standalone: true,
   imports: [FormsModule, RouterLink, StatusBadgeComponent],
@@ -44,6 +52,7 @@ export class RenewalsPageComponent {
   constructor(public auth: AuthService, public data: DataService, private toast: ToastService) {}
   fmt = formatDate; fmtDT = formatDateTime;
   byStatus(s: RenewalStatus){ return this.domains().filter(d=>d.renewalStatus===s); }
+  statusHint(s: RenewalStatus){ return STATUS_HINTS[s]; }
   clientName(id: string){ return this.data.clientById(id)?.company || '—'; }
   deadlineText(v: string|null){ const n=daysUntil(v); if(n==null) return 'No expiration date'; if(n<0) return `${Math.abs(n)} days overdue`; if(n===0) return 'Expires today'; return `${n} days left`; }
   openUpdate(d: Domain){
