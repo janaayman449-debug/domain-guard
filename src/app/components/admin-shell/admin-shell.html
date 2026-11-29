@@ -1,0 +1,76 @@
+<div class="shell" [class.nav-open]="navOpen()" [class.collapsed]="collapsed()">
+  <aside class="sidebar" aria-label="Super admin navigation">
+    <div class="side-head">
+      <a class="brand" routerLink="/admin" (click)="navOpen.set(false)">
+        <span class="brand-mark"><span class="brand-core"></span></span>
+        @if (!collapsed()) {
+          <span class="brand-text">
+            <span class="brand-title display">Domain<span class="neon-text">Guard</span></span>
+            <span class="brand-sub mono">ROOT CONSOLE</span>
+          </span>
+        }
+      </a>
+      <button class="dg-btn sm ghost mobile-only" (click)="navOpen.set(false)" aria-label="Close">✕</button>
+    </div>
+
+    <div class="sys-pill" [title]="collapsed() ? 'PLATFORM: ONLINE' : ''">
+      <span class="dot"></span>@if(!collapsed()){<span>PLATFORM ONLINE</span>}
+    </div>
+
+    <nav class="nav">
+      @if(!collapsed()){ <div class="nav-label">Platform</div> }
+      <a routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}" (click)="navOpen.set(false)" title="Platform Command Center"><i>◫</i>@if(!collapsed()){<span>Command Center</span>}</a>
+      <a routerLink="/admin/agencies" routerLinkActive="active" (click)="navOpen.set(false)" title="Agencies"><i>▣</i>@if(!collapsed()){<span>Agencies</span>}</a>
+      <a routerLink="/admin/users" routerLinkActive="active" (click)="navOpen.set(false)" title="Global Users"><i>◉</i>@if(!collapsed()){<span>Global Users</span>}</a>
+
+      @if(!collapsed()){ <div class="nav-label">Intelligence</div> }
+      <a routerLink="/admin/system-monitoring" routerLinkActive="active" (click)="navOpen.set(false)" title="System Health"><i>◌</i>@if(!collapsed()){<span>System Health</span>}</a>
+      <a routerLink="/admin/reports" routerLinkActive="active" (click)="navOpen.set(false)" title="Platform Analytics"><i>▤</i>@if(!collapsed()){<span>Platform Analytics</span>}</a>
+      <a routerLink="/admin/audit-log" routerLinkActive="active" (click)="navOpen.set(false)" title="Audit Log"><i>▥</i>@if(!collapsed()){<span>Audit Log</span>}</a>
+
+      @if(!collapsed()){ <div class="nav-label">Account</div> }
+      <a routerLink="/admin/settings" routerLinkActive="active" (click)="navOpen.set(false)" title="Settings"><i>⚙</i>@if(!collapsed()){<span>Settings</span>}</a>
+    </nav>
+
+    <div class="side-foot">
+      <button class="dg-btn sm ghost desktop-only collapse-btn" (click)="collapsed.set(!collapsed())" [attr.aria-label]="collapsed() ? 'Expand navigation' : 'Collapse navigation'">{{ collapsed() ? '»' : '« Collapse' }}</button>
+      @if (!collapsed()) {
+        <div class="user-card">
+          <div class="avatar">{{ initials() }}</div>
+          <div class="user-copy">
+            <div class="user-name">{{ auth.user()?.name }}</div>
+            <div class="tiny mono">{{ auth.roleLabel(auth.user()!.role) }}</div>
+          </div>
+          <span class="user-live" title="Online"></span>
+        </div>
+      }
+      <button class="dg-btn sm ghost logout-btn" (click)="auth.logout()" [title]="collapsed() ? 'Logout' : ''">⇥ @if(!collapsed()){<span>Logout</span>}</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="dg-btn sm ghost mobile-only menu-btn" (click)="navOpen.set(true)" aria-label="Open navigation">☰</button>
+      <div class="topbar-title">
+        <div class="sys-online">{{ data.error() ? 'API CONNECTION ISSUE' : 'System Status: Operational' }}</div>
+        <div class="workspace display">Platform Control Center</div>
+        <div class="topbar-meta mono">Super Admin <span>·</span> {{ auth.user()?.name }} <span>·</span> {{ now() }}</div>
+      </div>
+      <div class="topbar-actions">
+        <button class="dg-btn sm command-btn" (click)="openPalette()" aria-label="Open command palette"><span class="search-key mono">⌘K</span><span class="search-label">Command</span></button>
+        <span class="root-badge mono">ROOT ACCESS</span>
+        <div class="user-chip" title="{{ auth.user()?.name }}">{{ initials() }}</div>
+      </div>
+    </header>
+    <div class="content scanline-sweep">
+      @if (data.error()) {
+        <div class="api-alert">
+          <span>{{ data.error() }}</span>
+          <button class="dg-btn sm" (click)="retry()" [disabled]="data.loading()">{{ data.loading() ? 'RETRYING…' : 'RETRY' }}</button>
+        </div>
+      }
+      <router-outlet />
+    </div>
+  </div>
+  <button class="backdrop mobile-only" (click)="navOpen.set(false)" aria-label="Close navigation"></button>
+</div>

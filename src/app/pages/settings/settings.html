@@ -1,0 +1,74 @@
+<div class="dg-page">
+  <div class="dg-page-header"><div><h1 class="dg-page-title">Settings</h1><p class="dg-page-sub">Manage your profile, password, and workspace account.</p></div></div>
+  <div class="settings-grid">
+    <section class="dg-card panel">
+      <h2>Profile Information</h2>
+      <form (ngSubmit)="saveProfile()" class="dg-grid" style="gap:.75rem">
+        <div class="dg-field"><label class="dg-label">Name</label><input class="dg-input" name="name" [(ngModel)]="profile.name" autocomplete="name" /></div>
+        <div class="dg-field"><label class="dg-label">Email</label><input class="dg-input" name="email" [(ngModel)]="profile.email" type="email" autocomplete="email" /></div>
+        <button class="dg-btn primary" style="justify-self:start" [disabled]="savingProfile()">{{ savingProfile() ? 'Saving…' : 'Save Profile' }}</button>
+      </form>
+    </section>
+    <section class="dg-card panel">
+      <h2>Change Password</h2>
+      <form (ngSubmit)="savePassword()" class="dg-grid" style="gap:.75rem">
+        <div class="dg-field"><label class="dg-label">Current Password</label><input class="dg-input" name="cur" [(ngModel)]="pw.current" [type]="show()?'text':'password'" autocomplete="current-password" /></div>
+        <div class="dg-field"><label class="dg-label">New Password</label><input class="dg-input" name="nw" [(ngModel)]="pw.next" [type]="show()?'text':'password'" autocomplete="new-password" /></div>
+        <div class="dg-field"><label class="dg-label">Confirm New Password</label><input class="dg-input" name="confirm" [(ngModel)]="pw.confirm" [type]="show()?'text':'password'" autocomplete="new-password" /></div>
+        <label style="display:flex;align-items:center;gap:.5rem;color:var(--text-muted);font-size:.9rem"><input type="checkbox" [checked]="show()" (change)="show.set(!show())" /> Show passwords</label>
+        <button class="dg-btn primary" style="justify-self:start" [disabled]="savingPassword()">{{ savingPassword() ? 'Updating…' : 'Update Password' }}</button>
+      </form>
+      <p class="muted small">Use 8+ characters with at least one letter and one number.</p>
+    </section>
+    <section class="dg-card panel">
+      <h2>Workspace Account</h2>
+      <div class="account">
+        <div><span>Workspace</span><strong>{{ workspace()?.name || 'Workspace' }}</strong></div>
+        <div><span>Plan</span><strong>{{ workspace()?.plan || '—' }}</strong></div>
+        <div><span>Status</span><strong>{{ workspace()?.status || '—' }}</strong></div>
+        <div><span>Domains</span><strong>{{ data.domains().length }}</strong></div>
+        <div><span>Clients</span><strong>{{ data.clients().length }}</strong></div>
+        <div><span>Team</span><strong>{{ data.teamMembers().length }}</strong></div>
+      </div>
+    </section>
+    <section class="dg-card panel">
+      <h2>Alert Channels</h2>
+      <p class="muted small">Email and WhatsApp delivery are attempted only when the API has valid provider credentials. The delivery status of every alert is stored honestly; nothing is simulated.</p>
+      @if (canManageAlerts()) {
+        <form (ngSubmit)="saveAlerts()" class="dg-grid" style="gap:.75rem">
+          <div class="dg-field">
+            <label class="dg-label">WhatsApp Number</label>
+            <input class="dg-input" name="whatsapp" [(ngModel)]="alerts.whatsappNumber" placeholder="+201234567890" autocomplete="tel" />
+            <div class="muted small">International format. Used for approved WhatsApp alert templates.</div>
+          </div>
+          <label class="channel-toggle"><input type="checkbox" name="emailEnabled" [(ngModel)]="alerts.emailNotificationsEnabled" /> <span><strong>Email alerts</strong><small>Send expiry, monitoring, and TLS alerts to workspace users.</small></span></label>
+          <label class="channel-toggle"><input type="checkbox" name="whatsappEnabled" [(ngModel)]="alerts.whatsappNotificationsEnabled" /> <span><strong>WhatsApp alerts</strong><small>Requires a valid number and server-side Meta Cloud API configuration.</small></span></label>
+          <div class="alert-actions">
+            <button class="dg-btn primary" type="submit" [disabled]="savingAlerts()">{{ savingAlerts() ? 'Saving…' : 'Save Alert Settings' }}</button>
+            <button class="dg-btn" type="button" (click)="sendTestAlert()" [disabled]="sendingTest() || savingAlerts()">{{ sendingTest() ? 'Sending…' : 'Send Test Alert' }}</button>
+          </div>
+          <p class="muted small">The test creates a real alert in the Alerts Center and attempts email/WhatsApp using the saved workspace settings. It reports <span class="mono">sent</span>, <span class="mono">failed</span>, or <span class="mono">not configured</span> without simulating delivery.</p>
+        </form>
+      } @else {
+        <div class="account" style="margin-top:0;padding-top:0;border-top:0">
+          <div><span>WhatsApp number</span><strong>{{ workspace()?.whatsappNumber || 'Not set' }}</strong></div>
+          <div><span>Email alerts</span><strong>{{ workspace()?.emailNotificationsEnabled === false ? 'Disabled' : 'Enabled' }}</strong></div>
+          <div><span>WhatsApp alerts</span><strong>{{ workspace()?.whatsappNotificationsEnabled === false ? 'Disabled' : 'Enabled' }}</strong></div>
+        </div>
+        <p class="muted small">Only an agency owner can change alert channels or send a test alert.</p>
+      }
+    </section>
+    <section class="dg-card panel">
+      <h2>Session &amp; Alerts</h2>
+      <div class="account" style="margin-top:0;padding-top:0;border-top:0">
+        <div><span>Signed in as</span><strong>{{ auth.user()?.name }}</strong></div>
+        <div><span>Role</span><strong>{{ auth.roleLabel(auth.user()!.role) }}</strong></div>
+        <div><span>Last login</span><strong>{{ fmtDT(auth.user()?.lastLoginAt) }}</strong></div>
+      </div>
+      <p class="muted small">In-app alerts are always stored in MongoDB. Email delivery is enabled only when the API has valid SMTP configuration; no delivery is simulated.</p>
+      <div class="dg-toolbar" style="margin-top:.75rem">
+        <button class="dg-btn danger" (click)="auth.logout()">Sign Out</button>
+      </div>
+    </section>
+  </div>
+</div>

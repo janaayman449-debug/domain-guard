@@ -2,7 +2,9 @@ const express = require('express');
 const { param, query } = require('express-validator');
 const controller = require('../controllers/notification.controller');
 const validate = require('../middleware/validate');
-const { protect, resolveWorkspace } = require('../middleware/auth');
+const { protect, resolveWorkspace, authorize } = require('../middleware/auth');
+const { deliveryLimiter } = require('../middleware/rateLimit');
+const { ROLES } = require('../utils/constants');
 
 const router = express.Router();
 router.use(protect, resolveWorkspace);
@@ -14,6 +16,13 @@ router.get(
   query('unread').optional().isBoolean(),
   validate,
   controller.list,
+);
+
+router.post(
+  '/test',
+  deliveryLimiter,
+  authorize(ROLES.AGENCY_OWNER, ROLES.SUPER_ADMIN),
+  controller.testDelivery,
 );
 
 router.put(

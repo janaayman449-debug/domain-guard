@@ -4,6 +4,7 @@ import type {
   ApiMonitoringCheck,
   ApiNotification,
   ApiRenewalRecord,
+  ApiSslCheck,
   ApiUser,
   ApiWorkspace,
 } from './api.types';
@@ -15,6 +16,7 @@ import type {
   MonitoringCheck,
   RenewalEvent,
   RenewalStatus,
+  SslCheck,
   TeamMember,
   User,
 } from './models';
@@ -70,6 +72,9 @@ export function mapWorkspace(api: ApiWorkspace): Agency {
     domainCount: Number(api.domainCount ?? 0),
     userCount: Number(api.userCount ?? 0),
     clientCount: Number(api.clientCount ?? 0),
+    whatsappNumber: api.whatsappNumber || '',
+    emailNotificationsEnabled: api.emailNotificationsEnabled !== false,
+    whatsappNotificationsEnabled: api.whatsappNotificationsEnabled !== false,
   };
 }
 
@@ -112,8 +117,18 @@ export function mapDomain(api: ApiDomain): Domain {
     lastChecked: api.lastChecked || api.lastCheckedAt || null,
     lastCheckStatus: api.lastCheckStatus || null,
     lastCheckMessage: api.lastCheckMessage || '',
+    sslStatus: api.sslStatus || 'Unknown',
+    sslExpirationDate: api.sslExpirationDate || null,
+    sslIssuer: api.sslIssuer || '',
+    sslSubject: api.sslSubject || '',
+    sslProtocol: api.sslProtocol || '',
+    sslFingerprintSha256: api.sslFingerprintSha256 || '',
+    lastSslCheckedAt: api.lastSslCheckedAt || null,
+    lastSslMessage: api.lastSslMessage || '',
+    lastSslErrorCode: api.lastSslErrorCode || '',
     renewalNotes: api.renewalNotes || '',
     history: [],
+    sslHistory: [],
     createdAt: api.createdAt,
   };
 }
@@ -135,12 +150,41 @@ export function mapCheck(api: ApiMonitoringCheck): MonitoringCheck {
   };
 }
 
+export function mapSslCheck(api: ApiSslCheck): SslCheck {
+  return {
+    id: String(api.id),
+    domainId: String(api.domainId),
+    domainName: api.domainName || null,
+    date: api.checkedAt || api.createdAt,
+    status: api.status || 'Unknown',
+    outcome: api.outcome || 'unknown',
+    validFrom: api.validFrom || null,
+    validTo: api.validTo || null,
+    daysRemaining: api.daysRemaining ?? null,
+    issuer: api.issuer || '',
+    subject: api.subject || '',
+    fingerprintSha256: api.fingerprintSha256 || '',
+    protocol: api.protocol || '',
+    cipher: api.cipher || '',
+    authorized: Boolean(api.authorized),
+    authorizationError: api.authorizationError || '',
+    errorCode: api.errorCode || '',
+    message: api.message || '',
+    durationMs: api.durationMs ?? 0,
+  };
+}
+
 export function mapNotification(api: ApiNotification): AppNotification {
   const typeMap: Record<ApiNotification['type'], AppNotification['type']> = {
     expiry_30d: '30-day',
     expiry_7d: '7-day',
     expired: 'expired',
     monitoring_failure: 'monitoring-failure',
+    ssl_30d: 'ssl-30-day',
+    ssl_7d: 'ssl-7-day',
+    ssl_expired: 'ssl-expired',
+    ssl_invalid: 'ssl-invalid',
+    ssl_unreachable: 'ssl-unreachable',
     system: 'system',
   };
   return {
@@ -156,6 +200,8 @@ export function mapNotification(api: ApiNotification): AppNotification {
     domainName: api.domainName || undefined,
     emailStatus: api.emailStatus,
     emailError: api.emailError,
+    whatsappStatus: api.whatsappStatus,
+    whatsappError: api.whatsappError,
   };
 }
 

@@ -1,5 +1,5 @@
 const logger = require('../utils/logger');
-const { generateExpiryNotifications } = require('../services/notification.service');
+const { generateExpiryNotifications, generateSslNotifications } = require('../services/notification.service');
 const { state } = require('./jobState');
 
 async function runNotificationJob() {
@@ -13,14 +13,26 @@ async function runNotificationJob() {
   const started = Date.now();
 
   try {
-    const result = await generateExpiryNotifications();
-    const summary = { ...result, durationMs: Date.now() - started, finishedAt: new Date() };
-    state.notifications.lastResult = summary;
+    const [expiry, ssl] = await Promise.all([
+      generateExpiryNotifications(),
+      generateSslNotifications(),
+    ]);
+    const result = {
+      scanned: expiry.scanned + ssl.scanned,
+      created: expiry.created + ssl.created,
+      expiry,
+      ssl,
+      durationMs: Date.now() - started,
+      finishedAt: new Date(),
+    };
+    state.notifications.lastResult = result;
     logger.info('Scheduled notification sweep completed', {
       scanned: result.scanned,
       created: result.created,
+      expiryCreated: expiry.created,
+      sslCreated: ssl.created,
     });
-    return summary;
+    return result;
   } catch (error) {
     state.notifications.lastError = error.message;
     logger.error('Scheduled notification sweep failed', { error: error.message });

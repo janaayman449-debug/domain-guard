@@ -1,6 +1,7 @@
 const express = require('express');
 const { body, param } = require('express-validator');
 const controller = require('../controllers/admin.controller');
+const auditController = require('../controllers/audit.controller');
 const validate = require('../middleware/validate');
 const { protect, authorize } = require('../middleware/auth');
 const { ROLES } = require('../utils/constants');
@@ -24,6 +25,8 @@ router.patch(
 
 router.get('/domains', controller.domains);
 router.get('/users', controller.users);
+router.get('/audit-logs', auditController.adminList);
+router.get('/audit-actions', auditController.actions);
 router.patch(
   '/users/:id/status',
   param('id').isMongoId(),
@@ -37,6 +40,12 @@ router.post(
   body('limit').optional().isInt({ min: 1, max: 500 }),
   validate,
   controller.runMonitoring,
+);
+router.post(
+  '/jobs/ssl',
+  body('limit').optional().isInt({ min: 1, max: 500 }),
+  validate,
+  controller.runSsl,
 );
 router.post('/jobs/notifications', controller.runNotifications);
 

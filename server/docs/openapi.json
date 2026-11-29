@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DomainGuard API",
-    "version": "1.0.0",
-    "description": "Multi-tenant domain expiry monitoring, live RDAP verification, renewal workflow, notifications and reports.",
+    "version": "1.1.0",
+    "description": "Multi-tenant domain expiry monitoring, live RDAP verification, real TLS certificate monitoring, renewal workflow, email/WhatsApp notifications, CSV import, read-only client sharing, audit logs and reports.",
     "contact": {
       "name": "DomainGuard"
     }
@@ -50,6 +50,18 @@
     },
     {
       "name": "Admin"
+    },
+    {
+      "name": "TLS"
+    },
+    {
+      "name": "Import"
+    },
+    {
+      "name": "Sharing"
+    },
+    {
+      "name": "Audit"
     }
   ],
   "security": [
@@ -223,6 +235,16 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "whatsappNumber": {
+            "type": "string",
+            "example": "+201234567890"
+          },
+          "emailNotificationsEnabled": {
+            "type": "boolean"
+          },
+          "whatsappNotificationsEnabled": {
+            "type": "boolean"
           }
         }
       },
@@ -448,6 +470,49 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "sslStatus": {
+            "type": "string",
+            "enum": [
+              "Valid",
+              "Expiring Soon",
+              "Expired",
+              "Invalid",
+              "Unreachable",
+              "Unknown"
+            ]
+          },
+          "sslExpirationDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "sslIssuer": {
+            "type": "string"
+          },
+          "sslSubject": {
+            "type": "string"
+          },
+          "sslProtocol": {
+            "type": "string"
+          },
+          "sslFingerprintSha256": {
+            "type": "string"
+          },
+          "lastSslCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastSslMessage": {
+            "type": "string"
+          },
+          "lastSslErrorCode": {
+            "type": "string"
           }
         }
       },
@@ -561,7 +626,12 @@
               "expiry_7d",
               "expired",
               "monitoring_failure",
-              "system"
+              "system",
+              "ssl_30d",
+              "ssl_7d",
+              "ssl_expired",
+              "ssl_invalid",
+              "ssl_unreachable"
             ]
           },
           "title": {
@@ -602,6 +672,34 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "whatsappStatus": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "sent",
+              "failed",
+              "not_configured"
+            ]
+          },
+          "whatsappSentAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "whatsappError": {
+            "type": "string"
+          },
+          "whatsappRecipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "whatsappMessageId": {
+            "type": "string"
           }
         }
       },
@@ -1067,6 +1165,20 @@
                   "email": {
                     "type": "string",
                     "format": "email"
+                  },
+                  "whatsappNumber": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "example": "+201234567890",
+                    "description": "International format. Blank disables WhatsApp delivery for the workspace."
+                  },
+                  "emailNotificationsEnabled": {
+                    "type": "boolean"
+                  },
+                  "whatsappNotificationsEnabled": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -2036,6 +2148,31 @@
         }
       }
     },
+    "/notifications/test": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Create and attempt a real test alert",
+        "description": "Stores a system notification and attempts email and WhatsApp delivery with the workspace's saved channel settings. Returns sent, failed or not_configured for each channel; it never simulates delivery.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Test alert created and delivery attempted"
+          },
+          "403": {
+            "description": "Agency owner permission required"
+          },
+          "429": {
+            "description": "Too many test delivery requests"
+          }
+        }
+      }
+    },
     "/notifications/{id}/read": {
       "put": {
         "tags": [
@@ -2248,7 +2385,8 @@
                 "expiring",
                 "expired",
                 "unknown",
-                "renewals"
+                "renewals",
+                "ssl"
               ]
             }
           },
@@ -2787,6 +2925,544 @@
             "description": "Job summary"
           }
         }
+      }
+    },
+    "/domains/import": {
+      "post": {
+        "tags": [
+          "Domains",
+          "Import"
+        ],
+        "summary": "Bulk import domains from CSV or row objects",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "csv"
+                    ],
+                    "properties": {
+                      "csv": {
+                        "type": "string",
+                        "maxLength": 900000
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "rows"
+                    ],
+                    "properties": {
+                      "rows": {
+                        "type": "array",
+                        "maxItems": 1000,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "domain": {
+                              "type": "string"
+                            },
+                            "clientId": {
+                              "type": "string"
+                            },
+                            "clientName": {
+                              "type": "string"
+                            },
+                            "clientCompany": {
+                              "type": "string"
+                            },
+                            "clientEmail": {
+                              "type": "string",
+                              "format": "email"
+                            },
+                            "registrar": {
+                              "type": "string"
+                            },
+                            "expirationDate": {
+                              "type": "string"
+                            },
+                            "renewalStatus": {
+                              "type": "string"
+                            },
+                            "notes": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Import summary and per-row results"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ]
+      }
+    },
+    "/domains/check-ssl-all": {
+      "post": {
+        "tags": [
+          "Domains",
+          "TLS"
+        ],
+        "summary": "Run real TLS certificate checks for the workspace (up to 500)",
+        "responses": {
+          "200": {
+            "description": "TLS sweep summary and per-domain outcomes"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ]
+      }
+    },
+    "/domains/{id}/ssl-check": {
+      "post": {
+        "tags": [
+          "Domains",
+          "TLS"
+        ],
+        "summary": "Run one real TLS certificate check",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "TLS status, certificate metadata and persisted check"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/domains/{id}/ssl-checks": {
+      "get": {
+        "tags": [
+          "Domains",
+          "TLS"
+        ],
+        "summary": "TLS certificate history for a domain",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated TLS checks"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/shares/clients/{clientId}": {
+      "get": {
+        "tags": [
+          "Sharing"
+        ],
+        "summary": "List recent read-only share links for a client",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Share links with active/expiry/view state"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sharing"
+        ],
+        "summary": "Create a read-only client share link",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expiresInDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365,
+                    "default": 30
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created share token and public URL"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          }
+        }
+      }
+    },
+    "/shares/{id}": {
+      "delete": {
+        "tags": [
+          "Sharing"
+        ],
+        "summary": "Revoke a read-only share link",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoked share link"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/public/shares/{token}": {
+      "get": {
+        "tags": [
+          "Sharing"
+        ],
+        "summary": "Public read-only client portfolio",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Workspace/client-safe fields and domain portfolio only"
+          },
+          "404": {
+            "description": "Share is invalid, expired, revoked or unavailable"
+          }
+        }
+      }
+    },
+    "/audit-logs": {
+      "get": {
+        "tags": [
+          "Audit"
+        ],
+        "summary": "Workspace-scoped audit trail",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actorId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated audit entries"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/audit-logs/actions": {
+      "get": {
+        "tags": [
+          "Audit"
+        ],
+        "summary": "Supported audit action names",
+        "responses": {
+          "200": {
+            "description": "Action list"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ]
+      }
+    },
+    "/admin/audit-logs": {
+      "get": {
+        "tags": [
+          "Admin",
+          "Audit"
+        ],
+        "summary": "Cross-workspace audit trail (super admin only)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actorId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated audit entries with workspace names"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/admin/audit-actions": {
+      "get": {
+        "tags": [
+          "Admin",
+          "Audit"
+        ],
+        "summary": "Supported audit action names (super admin only)",
+        "responses": {
+          "200": {
+            "description": "Action list"
+          }
+        }
+      }
+    },
+    "/admin/jobs/ssl": {
+      "post": {
+        "tags": [
+          "Admin",
+          "TLS"
+        ],
+        "summary": "Run the TLS certificate sweep now",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "TLS job summary"
+          }
+        }
+      }
+    },
+    "/reports/ssl": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "TLS risk report",
+        "responses": {
+          "200": {
+            "description": "TLS status summary and domain rows"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ]
       }
     }
   }

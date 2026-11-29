@@ -1,0 +1,47 @@
+<div class="dg-page">
+  <div class="dg-page-header">
+    <div>
+      <h1 class="dg-page-title">Audit Log</h1>
+      <p class="dg-page-sub mono" style="font-size:.82rem">
+        {{ admin() ? '[ROOT] Cross-workspace immutable activity trail.' : 'Workspace activity trail for domains, clients, renewals, team, and notification settings.' }}
+        Every entry is written to MongoDB with actor, entity, request context, and timestamp.
+      </p>
+    </div>
+    <div class="dg-toolbar"><button class="dg-btn" (click)="load()" [disabled]="loading()">{{ loading() ? 'LOADING…' : 'Refresh' }}</button></div>
+  </div>
+
+  <div class="dg-card" style="padding:.8rem;margin-bottom:1rem">
+    <div class="dg-toolbar" style="align-items:flex-end">
+      <div style="flex:1;min-width:220px"><label class="dg-label">Search</label><input class="dg-input" placeholder="Actor, entity, or description…" [ngModel]="q()" (ngModelChange)="q.set($event)" /></div>
+      <div><label class="dg-label">Action</label><select class="dg-select" [ngModel]="action()" (ngModelChange)="action.set($event); load(true)"><option value="">All actions</option>@for (item of actions; track item) {<option [value]="item">{{ item }}</option>}</select></div>
+      <div><label class="dg-label">Entity</label><select class="dg-select" [ngModel]="entityType()" (ngModelChange)="entityType.set($event); load(true)"><option value="">All entities</option><option value="domain">Domain</option><option value="client">Client</option><option value="user">User</option><option value="workspace">Workspace</option><option value="job">Job</option></select></div>
+      <button class="dg-btn primary" (click)="load(true)" [disabled]="loading()">Apply Filters</button>
+    </div>
+  </div>
+
+  <div class="dg-table-wrap">
+    <table class="dg-table" style="min-width:1180px">
+      <thead><tr>@if (admin()) {<th>Workspace</th>}<th>When</th><th>Actor</th><th>Action</th><th>Entity</th><th>Description</th><th>Context</th></tr></thead>
+      <tbody>
+        @for (log of logs(); track log.id) {
+          <tr>
+            @if (admin()) {<td>{{ log.workspaceName || 'Platform' }}</td>}
+            <td class="muted small mono">{{ fmtDT(log.createdAt) }}</td>
+            <td><div style="font-weight:600">{{ log.actorName || 'System' }}</div><div class="muted small">{{ log.actorEmail || log.actorRole || '—' }}</div></td>
+            <td><span [class]="'dg-badge ' + actionClass(log.action)">{{ actionLabel(log.action) }}</span></td>
+            <td><div>{{ log.entityLabel || '—' }}</div><div class="muted small mono">{{ log.entityType }}</div></td>
+            <td><div>{{ log.description || '—' }}</div><div class="muted small mono">{{ metadataSummary(log.metadata) }}</div></td>
+            <td class="muted small"><div class="mono">{{ log.ip || '—' }}</div><div class="ua">{{ log.userAgent || '' }}</div></td>
+          </tr>
+        } @empty {
+          <tr><td [attr.colspan]="admin() ? 7 : 6"><div class="dg-empty">{{ loading() ? 'Loading audit activity…' : 'No audit entries match the selected filters.' }}</div></td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pager">
+    <span class="muted small mono">{{ total() }} ENTRIES · PAGE {{ page() }} OF {{ pageCount() }}</span>
+    <div class="dg-toolbar"><button class="dg-btn sm" (click)="previous()" [disabled]="page() <= 1 || loading()">Previous</button><button class="dg-btn sm" (click)="next()" [disabled]="page() * limit >= total() || loading()">Next</button></div>
+  </div>
+</div>

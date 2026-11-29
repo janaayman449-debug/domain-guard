@@ -1,0 +1,259 @@
+<section class="hero" id="top">
+  <div class="hero-bg" aria-hidden="true">
+    <div class="hero-glow glow-a"></div>
+    <div class="hero-glow glow-b"></div>
+    <svg class="hero-ribbons" viewBox="0 0 1440 900" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="ribbon-green" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#5eead4" stop-opacity="0"/>
+          <stop offset=".28" stop-color="#5eead4" stop-opacity=".82"/>
+          <stop offset=".68" stop-color="#a7f3d0" stop-opacity=".4"/>
+          <stop offset="1" stop-color="#5eead4" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="ribbon-white" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#e0f2fe" stop-opacity="0"/>
+          <stop offset=".3" stop-color="#e0f2fe" stop-opacity=".68"/>
+          <stop offset=".7" stop-color="#7dd3fc" stop-opacity=".4"/>
+          <stop offset="1" stop-color="#c4b5fd" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="ribbon-purple" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#c4b5fd" stop-opacity="0"/>
+          <stop offset=".35" stop-color="#c4b5fd" stop-opacity=".68"/>
+          <stop offset=".72" stop-color="#a78bfa" stop-opacity=".36"/>
+          <stop offset="1" stop-color="#7dd3fc" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path class="ribbon ribbon-green" d="M-40 260C60 140 150 310 250 220C330 150 380 70 470 130C530 170 520 240 600 230" stroke="url(#ribbon-green)" />
+      <path class="ribbon ribbon-white" d="M700 -40C760 80 690 180 780 260C870 340 960 300 1040 380C1100 440 1180 430 1260 350" stroke="url(#ribbon-white)" />
+      <path class="ribbon ribbon-purple" d="M1180 -20C1080 90 1120 200 1020 280C940 345 880 420 900 500" stroke="url(#ribbon-purple)" />
+      <path class="ribbon ribbon-bottom" d="M-80 760C244 608 440 824 714 674C976 530 1184 676 1520 566" stroke="url(#ribbon-white)" />
+    </svg>
+  </div>
+
+  <div class="hero-stage">
+    <div class="hero-figure figure-body" aria-hidden="true">
+      <img src="/hero-guardian-body.png" width="720" height="598" alt="" draggable="false" fetchpriority="high" decoding="async" />
+    </div>
+
+    <h1 class="hero-title">
+      <span class="hero-line line-one"><span class="t-mint">Protect</span>&nbsp;<span class="t-lav">your</span></span>
+      <span class="hero-line line-two"><span class="t-mint">DIGITAL</span>&nbsp;<span class="t-white">DOMAIN</span></span>
+      <span class="hero-line line-three"><span class="t-mint">Before</span>&nbsp;<span class="t-white">it</span>&nbsp;<span class="t-lav">expires</span></span>
+    </h1>
+
+    <div class="hero-figure figure-hood" aria-hidden="true">
+      <img src="/hero-guardian-hood.png" width="720" height="598" alt="" draggable="false" decoding="async" />
+    </div>
+
+    <div class="hero-bottom">
+      <div class="hero-cta-row">
+        <a class="hero-primary" routerLink="/auth/register">Free Domain Audit</a>
+        <a class="hero-secondary" routerLink="/" fragment="how">See How It Works</a>
+      </div>
+      <p class="hero-lede">
+        Real-time visibility into every domain, certificate, and renewal window. Stop expiry risk
+        before it becomes downtime — your always-on domain defense command center.
+      </p>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="features">
+  <div class="container">
+    <div class="section-head">
+      <span class="pill-label"><span class="pulse-dot"></span> The domain control plane</span>
+      <h2>Everything your domains need.<br /><span class="head-muted">Nothing they don't.</span></h2>
+      <p>One operational surface for expiry monitoring, TLS health, alerts, renewals, reporting, and client visibility.</p>
+    </div>
+
+    <div class="features-grid">
+      @for (f of features; track f.n) {
+        <article class="feature-card">
+          <div class="feature-top">
+            <span class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path [attr.d]="f.icon" />
+              </svg>
+            </span>
+            <span class="feature-num">{{ f.n }}</span>
+          </div>
+          <h3>{{ f.title }}</h3>
+          <p>{{ f.text }}</p>
+        </article>
+      }
+    </div>
+  </div>
+</section>
+
+<section class="section how-section" id="how">
+  <div class="container how-grid">
+    <div class="how-copy">
+      <span class="pill-label">How it works</span>
+      <h2>From first scan<br />to zero surprises.</h2>
+      <p class="section-copy">Set up once. DomainGuard keeps the watch, surfaces the risk, and gives your team the context to act before a deadline turns into an outage.</p>
+
+      <ol class="steps">
+        @for (s of steps; track s.n) {
+          <li class="step">
+            <span class="step-n">{{ s.n }}</span>
+            <div>
+              <strong>{{ s.title }}</strong>
+              <p>{{ s.text }}</p>
+            </div>
+          </li>
+        }
+      </ol>
+    </div>
+
+    <div class="preview-wrap">
+      <div class="preview-window">
+        <div class="preview-bar">
+          <span class="window-lights"><i></i><i></i><i></i></span>
+          <span class="preview-title">DOMAIN HEALTH</span>
+          <span class="preview-badge">SAMPLE WORKSPACE</span>
+        </div>
+
+        <div class="preview-body">
+          <div class="preview-summary">
+            <div>
+              <span>Monitored</span>
+              <strong>3</strong>
+            </div>
+            <div>
+              <span>Healthy</span>
+              <strong class="t-mint">2</strong>
+            </div>
+            <div>
+              <span>Needs action</span>
+              <strong class="t-danger">1</strong>
+            </div>
+          </div>
+
+          <div class="preview-list">
+            @for (d of previewDomains; track d.name) {
+              <div class="preview-row">
+                <span class="domain-dot" [class]="'dot-' + d.statusClass"></span>
+                <div class="preview-domain">
+                  <strong>{{ d.name }}</strong>
+                  <span>{{ d.expiry }}</span>
+                </div>
+                <span class="status-pill" [class]="'pill-' + d.statusClass">{{ d.status }}</span>
+                <span class="tls-pill" [class]="'tls-' + d.tlsClass">{{ d.tls }}</span>
+              </div>
+            }
+          </div>
+
+          <div class="preview-foot">
+            <span><span class="live-dot"></span> Live RDAP + TLS signals</span>
+            <span>Illustrative data</span>
+          </div>
+        </div>
+      </div>
+      <div class="preview-glow" aria-hidden="true"></div>
+    </div>
+  </div>
+</section>
+
+<section class="section security-section" id="security">
+  <div class="container">
+    <div class="section-head">
+      <span class="pill-label">Security by default</span>
+      <h2>Your data stays yours.<br /><span class="head-muted">Every request. Every export.</span></h2>
+      <p>DomainGuard is built as a multi-tenant operations platform, not a shared spreadsheet with a login screen.</p>
+    </div>
+
+    <div class="security-grid">
+      <article class="security-card">
+        <span class="security-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="M9 12l2 2 4-4" />
+          </svg>
+        </span>
+        <h3>Workspace isolation</h3>
+        <p>JWT sessions and server-enforced roles keep every domain, client, notification, and report scoped to the correct workspace.</p>
+        <span class="security-tag">Server enforced</span>
+      </article>
+
+      <article class="security-card">
+        <span class="security-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 11l3 3L22 4" />
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+          </svg>
+        </span>
+        <h3>Complete audit trail</h3>
+        <p>Every meaningful action is recorded with its actor, scope, and timestamp — ready for internal review or client questions.</p>
+        <span class="security-tag">Accountable</span>
+      </article>
+
+      <article class="security-card">
+        <span class="security-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+          </svg>
+        </span>
+        <h3>Client-safe sharing</h3>
+        <p>Send expiring, revocable portals that show only the safe view of a client's portfolio. Internal notes stay internal.</p>
+        <span class="security-tag">Revocable</span>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section stats-section" id="stats">
+  <div class="container">
+    <div class="stat-strip">
+      @for (s of statCards; track s.value) {
+        <div class="stat-item">
+          <strong>{{ s.value }}</strong>
+          <span>{{ s.label }}</span>
+          <p>{{ s.text }}</p>
+        </div>
+      }
+    </div>
+
+    <div class="cta-panel" id="contact">
+      <div class="cta-orb" aria-hidden="true"></div>
+      <span class="pill-label">Start your watch</span>
+      <h2>Your next expired domain<br /><span class="t-mint">shouldn't be a surprise.</span></h2>
+      <p>Create a workspace, add your domains, and let the first live scan show you what needs attention.</p>
+      <div class="cta-actions">
+        <a class="dg-btn hero-primary" routerLink="/auth/register">
+          Create Free Workspace
+          <svg class="cta-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M7 17 17 7M8 7h9v9" />
+          </svg>
+        </a>
+        <a class="dg-btn hero-secondary" routerLink="/auth/login">Sign In</a>
+      </div>
+      <span class="cta-note">Live RDAP checks · TLS verification · No credit card required</span>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container foot-grid">
+    <div class="foot-brand">
+      <a class="footer-logo" routerLink="/">Domain<span>Guard</span></a>
+      <p>Domain expiry monitoring and renewal operations with live RDAP checks, TLS intelligence, and workspace-scoped access.</p>
+    </div>
+    <div>
+      <strong>Platform</strong>
+      <a href="#features">Capabilities</a>
+      <a href="#how">How it works</a>
+      <a href="#security">Security</a>
+    </div>
+    <div>
+      <strong>Access</strong>
+      <a routerLink="/auth/login">Sign in</a>
+      <a routerLink="/auth/register">Create account</a>
+      <a routerLink="/" fragment="contact">Contact</a>
+    </div>
+  </div>
+  <div class="container foot-bottom">
+    <span>© {{ year }} DomainGuard</span>
+    <span class="foot-tag">LIVE RDAP · TLS VERIFICATION · WORKSPACE-SCOPED</span>
+  </div>
+</footer>

@@ -3,8 +3,19 @@ export type DomainStatus = 'Active' | 'Expiring Soon' | 'Expired' | 'Unknown';
 export type VerificationStatus = 'Verified' | 'Unverified';
 export type RenewalStatus = 'Upcoming' | 'Client Notified' | 'Awaiting Approval' | 'Payment Pending' | 'Renewed';
 export type MonitoringStatus = 'Healthy' | 'Warning' | 'Failed' | 'Pending';
+export type SslStatus = 'Valid' | 'Expiring Soon' | 'Expired' | 'Invalid' | 'Unreachable' | 'Unknown';
 export type AgencyStatus = 'Active' | 'Suspended';
-export type NotificationType = '30-day' | '7-day' | 'expired' | 'monitoring-failure' | 'system';
+export type NotificationType =
+  | '30-day'
+  | '7-day'
+  | 'expired'
+  | 'monitoring-failure'
+  | 'ssl-30-day'
+  | 'ssl-7-day'
+  | 'ssl-expired'
+  | 'ssl-invalid'
+  | 'ssl-unreachable'
+  | 'system';
 
 export interface User {
   id: string;
@@ -31,6 +42,9 @@ export interface Agency {
   domainCount: number;
   userCount: number;
   clientCount?: number;
+  whatsappNumber?: string;
+  emailNotificationsEnabled?: boolean;
+  whatsappNotificationsEnabled?: boolean;
 }
 
 export interface Client {
@@ -61,6 +75,28 @@ export interface MonitoringCheck {
   durationMs?: number;
 }
 
+export interface SslCheck {
+  id: string;
+  domainId: string;
+  domainName?: string | null;
+  date: string;
+  status: SslStatus;
+  outcome: string;
+  validFrom: string | null;
+  validTo: string | null;
+  daysRemaining: number | null;
+  issuer: string;
+  subject: string;
+  fingerprintSha256: string;
+  protocol: string;
+  cipher: string;
+  authorized: boolean;
+  authorizationError: string;
+  errorCode: string;
+  message: string;
+  durationMs: number;
+}
+
 export interface Domain {
   id: string;
   workspaceId?: string;
@@ -80,8 +116,18 @@ export interface Domain {
   lastChecked: string | null;
   lastCheckStatus?: 'success' | 'failed' | 'no_expiry' | null;
   lastCheckMessage?: string;
+  sslStatus: SslStatus;
+  sslExpirationDate: string | null;
+  sslIssuer: string;
+  sslSubject: string;
+  sslProtocol: string;
+  sslFingerprintSha256: string;
+  lastSslCheckedAt: string | null;
+  lastSslMessage: string;
+  lastSslErrorCode: string;
   renewalNotes: string;
   history: MonitoringCheck[];
+  sslHistory?: SslCheck[];
   createdAt?: string;
 }
 
@@ -98,6 +144,8 @@ export interface AppNotification {
   domainName?: string;
   emailStatus?: string;
   emailError?: string;
+  whatsappStatus?: string;
+  whatsappError?: string;
 }
 
 export interface TeamMember {
@@ -137,6 +185,10 @@ export interface ReportRow {
   renewalStatus: string;
   expiryConfidence: string;
   lastCheckedAt: string | null;
+  sslStatus?: string;
+  sslExpirationDate?: string | null;
+  sslIssuer?: string;
+  lastSslCheckedAt?: string | null;
   renewalNotes?: string;
   latestRenewalAt?: string | null;
   latestRenewalActor?: string;

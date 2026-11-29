@@ -3,6 +3,7 @@ const config = require('../config/env');
 const logger = require('../utils/logger');
 const { runMonitoringJob } = require('./monitoring.job');
 const { runNotificationJob } = require('./notification.job');
+const { runSslJob } = require('./ssl.job');
 
 const tasks = [];
 let startupTimer = null;
@@ -32,6 +33,9 @@ function startSchedulers() {
   }
 
   schedule('monitoring-job', config.monitoring.cron, config.monitoring.timezone, () => runMonitoringJob());
+  if (config.ssl.enabled) {
+    schedule('ssl-monitoring-job', config.ssl.cron, config.monitoring.timezone, () => runSslJob());
+  }
   schedule(
     'notification-job',
     config.monitoring.notificationsCron,
@@ -42,7 +46,15 @@ function startSchedulers() {
   if (config.monitoring.runOnStartup) {
     startupTimer = setTimeout(() => {
       runMonitoringJob().catch((error) => logger.error('Startup monitoring run failed', { error: error.message }));
+      if (config.ssl.enabled) {
+        runSslJob().catch((error) => logger.error('Startup TLS run failed', { error: error.message }));
+      }
       runNotificationJob().catch((error) => logger.error('Startup notification run failed', { error: error.message }));
+    }, 5000);
+    if (typeof startupTimer.unref === 'function') startupTimer.unref();
+  } else if (config.ssl.enabled && config.ssl.runOnStartup) {
+    startupTimer = setTimeout(() => {
+      runSslJob().catch((error) => logger.error('Startup TLS run failed', { error: error.message }));
     }, 5000);
     if (typeof startupTimer.unref === 'function') startupTimer.unref();
   }

@@ -4,14 +4,17 @@ const User = require('../models/User');
 const Client = require('../models/Client');
 const Domain = require('../models/Domain');
 const MonitoringCheck = require('../models/MonitoringCheck');
+const SslCheck = require('../models/SslCheck');
 const Notification = require('../models/Notification');
 const AppError = require('../utils/AppError');
+const config = require('../config/env');
 const { serialize } = require('../utils/serialize');
 const { pagination, paginationMeta } = require('../utils/pagination');
 const { escapeRegex } = require('../utils/escapeRegex');
 const { WORKSPACE_STATUSES, ROLES } = require('../utils/constants');
 const { snapshot: jobsSnapshot } = require('../jobs/jobState');
-const { isConfigured: emailConfigured } = require('./email.service');
+const { isConfigured: emailConfigured, configurationNote: emailNote } = require('./email.service');
+const { isConfigured: whatsappConfigured, configurationNote: whatsappNote } = require('./whatsapp.service');
 
 async function listWorkspaces(query = {}) {
   const { page, limit, skip } = pagination({ query }, { defaultLimit: 20, maxLimit: 100 });
@@ -257,11 +260,12 @@ async function systemHealth() {
     database = { status: 'Disconnected', latencyMs: null, error: error.message };
   }
 
-  const [workspaces, users, domains, checks, notifications] = await Promise.all([
+  const [workspaces, users, domains, checks, sslChecks, notifications] = await Promise.all([
     Workspace.countDocuments(),
     User.countDocuments(),
     Domain.countDocuments(),
     MonitoringCheck.countDocuments(),
+    SslCheck.countDocuments(),
     Notification.countDocuments(),
   ]);
   const jobs = jobsSnapshot();
@@ -270,17 +274,37 @@ async function systemHealth() {
     application: { status: 'Operational', uptimeSeconds: Math.round(process.uptime()) },
     database: {
       ...database,
-      counts: { workspaces, users, domains, monitoringChecks: checks, notifications },
+      counts: {
+        workspaces,
+        users,
+        domains,
+        monitoringChecks: checks,
+        sslChecks,
+        notifications,
+      },
     },
     rdap: {
       challenge: 'Live external RDAP service',
       bootstrapUrl: process.env.RDAP_BOOTSTRAP_URL || 'https://data.iana.org/rdap/dns.json',
     },
+    ssl: {
+      enabled: config.ssl.enabled,
+      cron: config.ssl.cron,
+      challenge: 'Real TLS handshake on port 443',
+      note: config.ssl.enabled
+        ? 'TLS certificates are checked against the live endpoint. Expiry and trust status are stored, never invented.'
+        : 'TLS monitoring is disabled by SSL_MONITORING_ENABLED=false.',
+    },
     email: {
       configured: emailConfigured(),
       note: emailConfigured()
-        ? 'SMTP delivery is configured.'
-        : 'SMTP is not configured; in-app notifications still persist. Email delivery is not simulated.',
+        ? emailNote()
+        : `${emailNote()} In-app notifications still persist; email delivery is not simulated.`,
+    },
+    whatsapp: {
+      configured: whatsappConfigured(),
+      provider: config.whatsapp.provider,
+      note: whatsappNote(),
     },
     jobs,
     generatedAt: new Date(),

@@ -6,6 +6,7 @@ const AppError = require('../utils/AppError');
 const { pagination, paginationMeta } = require('../utils/pagination');
 const { serialize } = require('../utils/serialize');
 const notificationService = require('../services/notification.service');
+const audit = require('../services/audit.service');
 
 exports.list = asyncHandler(async (req, res) => {
   const { page, limit, skip } = pagination(req, { defaultLimit: 25, maxLimit: 100 });
@@ -41,6 +42,36 @@ exports.list = asyncHandler(async (req, res) => {
     200,
     paginationMeta(total, page, limit),
   );
+});
+
+exports.testDelivery = asyncHandler(async (req, res) => {
+  const result = await notificationService.sendTestNotification(req.workspaceId, req.user);
+  const notification = result.notification;
+  if (!notification) {
+    throw new AppError(500, 'The test alert could not be created', {
+      code: 'TEST_ALERT_NOT_CREATED',
+    });
+  }
+
+  await audit.record(req, {
+    action: 'notification.test_sent',
+    entityType: 'notification',
+    entityId: notification._id,
+    entityLabel: notification.title,
+    description: 'Test alert created; email and WhatsApp delivery were attempted with the current workspace settings.',
+    metadata: {
+      emailStatus: notification.emailStatus,
+      whatsappStatus: notification.whatsappStatus,
+    },
+  });
+
+  return success(res, {
+    notification: { ...serialize(notification.toObject()), read: Boolean(notification.readAt) },
+    emailStatus: notification.emailStatus,
+    whatsappStatus: notification.whatsappStatus,
+    emailError: notification.emailError || '',
+    whatsappError: notification.whatsappError || '',
+  });
 });
 
 exports.markRead = asyncHandler(async (req, res) => {

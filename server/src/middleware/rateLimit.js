@@ -31,4 +31,10 @@ const monitoringLimiter = createLimiter(
   'Too many monitoring requests. Please retry later.',
 );
 
-module.exports = { apiLimiter, authLimiter, monitoringLimiter };
+const deliveryLimiter = createLimiter(
+  config.rateLimit.deliveryMax,
+  'DELIVERY_RATE_LIMITED',
+  'Too many delivery test requests. Please retry later.',
+);
+
+module.exports = { apiLimiter, authLimiter, monitoringLimiter, deliveryLimiter };

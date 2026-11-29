@@ -13,6 +13,13 @@ const state = {
     lastResult: null,
     lastError: null,
   },
+  ssl: {
+    running: false,
+    lastStartedAt: null,
+    lastFinishedAt: null,
+    lastResult: null,
+    lastError: null,
+  },
 };
 
 function snapshot() {

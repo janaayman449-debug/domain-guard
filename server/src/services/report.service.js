@@ -16,6 +16,9 @@ function typeFilter(type, now = new Date()) {
   if (type === 'unknown') {
     return { expirationDate: null };
   }
+  if (type === 'ssl') {
+    return { sslStatus: { $in: ['Expiring Soon', 'Expired', 'Invalid', 'Unreachable'] } };
+  }
   return {};
 }
 
@@ -58,6 +61,10 @@ async function domainReport(workspaceId, type = 'all', query = {}) {
       renewalStatus: domain.renewalStatus,
       expiryConfidence: domain.expiryConfidence,
       lastCheckedAt: domain.lastCheckedAt,
+      sslStatus: domain.sslStatus || 'Unknown',
+      sslExpirationDate: domain.sslExpirationDate,
+      sslIssuer: domain.sslIssuer,
+      lastSslCheckedAt: domain.lastSslCheckedAt,
     };
   });
 
@@ -150,7 +157,7 @@ async function exportCsv(workspaceId, type = 'domains') {
     };
   }
 
-  const reportType = ['all', 'expiring', 'expired', 'unknown'].includes(type) ? type : 'all';
+  const reportType = ['all', 'expiring', 'expired', 'unknown', 'ssl'].includes(type) ? type : 'all';
   const rows = await collectAllDomainRows(workspaceId, reportType);
   const headers = [
     'domain',
@@ -165,6 +172,10 @@ async function exportCsv(workspaceId, type = 'domains') {
     'renewalStatus',
     'expiryConfidence',
     'lastCheckedAt',
+    'sslStatus',
+    'sslExpirationDate',
+    'sslIssuer',
+    'lastSslCheckedAt',
   ];
   return {
     filename: `domainguard-${reportType}-domains-${new Date().toISOString().slice(0, 10)}.csv`,
@@ -191,6 +202,10 @@ async function collectAllDomainRows(workspaceId, type) {
       renewalStatus: domain.renewalStatus,
       expiryConfidence: domain.expiryConfidence,
       lastCheckedAt: domain.lastCheckedAt,
+      sslStatus: domain.sslStatus || 'Unknown',
+      sslExpirationDate: domain.sslExpirationDate,
+      sslIssuer: domain.sslIssuer,
+      lastSslCheckedAt: domain.lastSslCheckedAt,
     };
   });
 }

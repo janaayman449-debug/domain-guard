@@ -1,0 +1,34 @@
+<div class="auth-shell">
+  <div class="auth-bg" aria-hidden="true">
+    <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+    <div class="auth-grid"></div>
+  </div>
+  <div class="auth-frame">
+    <aside class="auth-story">
+      <a class="brand" routerLink="/">
+        <span class="brand-mark"><span class="brand-core"></span></span>
+        <span class="brand-text display">Domain<span class="neon-text">Guard</span></span>
+      </a>
+      <div class="story-copy">
+        <div class="eyebrow mono"><span class="pulse-dot"></span> SECURE WORKSPACE ACCESS</div>
+        <h1 class="display">Every domain.<br><span class="gradient">Without blind spots.</span></h1>
+        <p>Registry truth, renewal operations, and expiry intelligence in one orchestrated command deck.</p>
+      </div>
+      <div class="story-metrics">
+        <div><strong class="display">RDAP</strong><span>Live registry truth</span></div>
+        <div><strong class="display">30/7</strong><span>Alert windows</span></div>
+        <div><strong class="display">JWT</strong><span>Workspace isolation</span></div>
+      </div>
+      <div class="story-foot mono"><span class="sys-online">All systems operational</span><span>MONGODB / RDAP / JWT</span></div>
+    </aside>
+
+    <section class="auth-panel">
+      <a class="brand mobile-brand" routerLink="/">
+        <span class="brand-mark"><span class="brand-core"></span></span>
+        <span class="brand-text display">Domain<span class="neon-text">Guard</span></span>
+      </a>
+      <div class="auth-card"><router-outlet /></div>
+      <p class="muted hint mono">[SECURE] JWT authentication, live RDAP checks, and MongoDB persistence. Email delivery requires SMTP configuration.</p>
+    </section>
+  </div>
+</div>

@@ -1,0 +1,81 @@
+<div class="shell" [class.nav-open]="navOpen()" [class.collapsed]="collapsed()">
+  <aside class="sidebar" aria-label="Agency navigation">
+    <div class="side-head">
+      <a class="brand" routerLink="/app" (click)="navOpen.set(false)">
+        <span class="brand-mark"><span class="brand-core"></span></span>
+        @if (!collapsed()) {
+          <span class="brand-text">
+            <span class="brand-title display">Domain<span class="neon-text">Guard</span></span>
+            <span class="brand-sub mono">COMMAND DECK</span>
+          </span>
+        }
+      </a>
+      <button class="dg-btn sm ghost mobile-only" (click)="navOpen.set(false)" aria-label="Close">✕</button>
+    </div>
+
+    <div class="sys-pill" [title]="collapsed() ? 'SYSTEM STATUS: OPERATIONAL' : ''">
+      <span class="dot"></span>@if(!collapsed()){<span>ALL SYSTEMS OPERATIONAL</span>}
+    </div>
+
+    <nav class="nav">
+      @if(!collapsed()){ <div class="nav-label">Command</div> }
+      <a routerLink="/app" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}" (click)="navOpen.set(false)" title="System Overview"><i>◫</i>@if(!collapsed()){<span>System Overview</span>}</a>
+      <a routerLink="/app/clients" routerLinkActive="active" (click)="navOpen.set(false)" title="Clients"><i>◉</i>@if(!collapsed()){<span>Clients</span>}</a>
+      <a routerLink="/app/domains" routerLinkActive="active" (click)="navOpen.set(false)" title="Domain Registry"><i>⬡</i>@if(!collapsed()){<span>Domain Registry</span>}</a>
+
+      @if(!collapsed()){ <div class="nav-label">Operations</div> }
+      <a routerLink="/app/monitoring" routerLinkActive="active" (click)="navOpen.set(false)" title="Live Monitoring"><i>◌</i>@if(!collapsed()){<span>Live Monitoring</span>}</a>
+      <a routerLink="/app/renewals" routerLinkActive="active" (click)="navOpen.set(false)" title="Renewal Operations"><i>↻</i>@if(!collapsed()){<span>Renewal Operations</span>}</a>
+      <a routerLink="/app/notifications" routerLinkActive="active" (click)="navOpen.set(false)" title="Alerts Center"><i>◍</i>@if(!collapsed()){<span>Alerts Center</span>} @if(unreadCount()){<em class="count">{{ unreadCount() }}</em>}</a>
+
+      @if(!collapsed()){ <div class="nav-label">Intelligence</div> }
+      <a routerLink="/app/reports" routerLinkActive="active" (click)="navOpen.set(false)" title="Analytics & Reports"><i>▤</i>@if(!collapsed()){<span>Analytics &amp; Reports</span>}</a>
+      <a routerLink="/app/audit-log" routerLinkActive="active" (click)="navOpen.set(false)" title="Audit Log"><i>▥</i>@if(!collapsed()){<span>Audit Log</span>}</a>
+      @if (auth.hasRole('agency_owner')) {
+        <a routerLink="/app/team" routerLinkActive="active" (click)="navOpen.set(false)" title="Team Management"><i>◑</i>@if(!collapsed()){<span>Team Management</span>}</a>
+      }
+      <a routerLink="/app/settings" routerLinkActive="active" (click)="navOpen.set(false)" title="Settings"><i>⚙</i>@if(!collapsed()){<span>Settings</span>}</a>
+    </nav>
+
+    <div class="side-foot">
+      <button class="dg-btn sm ghost desktop-only collapse-btn" (click)="collapsed.set(!collapsed())" [attr.aria-label]="collapsed() ? 'Expand navigation' : 'Collapse navigation'">{{ collapsed() ? '»' : '« Collapse' }}</button>
+      @if (!collapsed()) {
+        <div class="user-card">
+          <div class="avatar">{{ initials() }}</div>
+          <div class="user-copy">
+            <div class="user-name">{{ auth.user()?.name }}</div>
+            <div class="tiny mono">{{ auth.roleLabel(auth.user()!.role) }}</div>
+          </div>
+          <span class="user-live" title="Online"></span>
+        </div>
+      }
+      <button class="dg-btn sm ghost logout-btn" (click)="auth.logout()" [title]="collapsed() ? 'Logout' : ''">⇥ @if(!collapsed()){<span>Logout</span>}</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="dg-btn sm ghost mobile-only menu-btn" (click)="navOpen.set(true)" aria-label="Open navigation">☰</button>
+      <div class="topbar-title">
+        <div class="sys-online">{{ data.error() ? 'API CONNECTION ISSUE' : 'System Status: Operational' }}</div>
+        <div class="workspace display">Agency Command Center</div>
+        <div class="topbar-meta mono">{{ workspaceName() }} <span>·</span> {{ now() }}</div>
+      </div>
+      <div class="topbar-actions">
+        <button class="dg-btn sm command-btn" (click)="openPalette()" aria-label="Open command palette"><span class="search-key mono">⌘K</span><span class="search-label">Search / Command</span></button>
+        <a class="alert-btn" routerLink="/app/notifications" aria-label="Alerts Center">◍ @if(unreadCount()){<span class="dot-count">{{unreadCount()}}</span>}</a>
+        <div class="user-chip" title="{{ auth.user()?.name }}">{{ initials() }}</div>
+      </div>
+    </header>
+    <div class="content scanline-sweep">
+      @if (data.error()) {
+        <div class="api-alert">
+          <span>{{ data.error() }}</span>
+          <button class="dg-btn sm" (click)="retry()" [disabled]="data.loading()">{{ data.loading() ? 'RETRYING…' : 'RETRY' }}</button>
+        </div>
+      }
+      <router-outlet />
+    </div>
+  </div>
+  <button class="backdrop mobile-only" (click)="navOpen.set(false)" aria-label="Close navigation"></button>
+</div>

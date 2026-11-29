@@ -10,6 +10,12 @@ const workspaceSchema = new mongoose.Schema(
     plan: { type: String, trim: true, maxlength: 40, default: 'Starter' },
     ownerUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+
+    // Notification channel configuration. Delivery status is always recorded
+    // honestly; a missing provider configuration never reports a fake success.
+    whatsappNumber: { type: String, trim: true, maxlength: 32, default: '' },
+    emailNotificationsEnabled: { type: Boolean, default: true },
+    whatsappNotificationsEnabled: { type: Boolean, default: true },
   },
   { timestamps: true },
 );

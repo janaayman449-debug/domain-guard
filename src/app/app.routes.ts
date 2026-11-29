@@ -1,16 +1,17 @@
 import { Routes } from '@angular/router';
 import { authGuard, roleGuard } from './core/auth.guard';
-import { PublicLayoutComponent } from './layouts/public-layout';
-import { AuthLayoutComponent } from './layouts/auth-layout';
-import { AppShellComponent } from './layouts/app-shell';
-import { AdminShellComponent } from './layouts/admin-shell';
+import { PublicLayoutComponent } from './components/public-layout/public-layout';
+import { AuthLayoutComponent } from './components/auth-layout/auth-layout';
+import { AppShellComponent } from './components/app-shell/app-shell';
+import { AdminShellComponent } from './components/admin-shell/admin-shell';
 
 export const routes: Routes = [
   {
     path: '',
     component: PublicLayoutComponent,
     children: [
-      { path: '', loadComponent: () => import('./features/landing/landing-page').then(m => m.LandingPageComponent) },
+      { path: '', loadComponent: () => import('./pages/landing/landing').then(m => m.LandingPageComponent) },
+      { path: 'share/:token', loadComponent: () => import('./pages/client-share/client-share').then(m => m.ClientSharePageComponent) },
     ]
   },
   {
@@ -18,9 +19,9 @@ export const routes: Routes = [
     component: AuthLayoutComponent,
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'login' },
-      { path: 'login', loadComponent: () => import('./features/auth/login-page').then(m => m.LoginPageComponent) },
-      { path: 'register', loadComponent: () => import('./features/auth/register-page').then(m => m.RegisterPageComponent) },
-      { path: 'forgot-password', loadComponent: () => import('./features/auth/forgot-password-page').then(m => m.ForgotPasswordPageComponent) },
+      { path: 'login', loadComponent: () => import('./pages/login/login').then(m => m.LoginPageComponent) },
+      { path: 'register', loadComponent: () => import('./pages/register/register').then(m => m.RegisterPageComponent) },
+      { path: 'forgot-password', loadComponent: () => import('./pages/forgot-password/forgot-password').then(m => m.ForgotPasswordPageComponent) },
     ]
   },
   {
@@ -28,16 +29,17 @@ export const routes: Routes = [
     component: AppShellComponent,
     canActivate: [authGuard, roleGuard(['agency_owner', 'staff'])],
     children: [
-      { path: '', loadComponent: () => import('./features/agency/overview-page').then(m => m.OverviewPageComponent) },
-      { path: 'clients', loadComponent: () => import('./features/agency/clients-page').then(m => m.ClientsPageComponent) },
-      { path: 'domains', loadComponent: () => import('./features/agency/domains-page').then(m => m.DomainsPageComponent) },
-      { path: 'domains/:id', loadComponent: () => import('./features/agency/domain-detail-page').then(m => m.DomainDetailPageComponent) },
-      { path: 'monitoring', loadComponent: () => import('./features/agency/monitoring-page').then(m => m.MonitoringPageComponent) },
-      { path: 'renewals', loadComponent: () => import('./features/agency/renewals-page').then(m => m.RenewalsPageComponent) },
-      { path: 'notifications', loadComponent: () => import('./features/agency/notifications-page').then(m => m.NotificationsPageComponent) },
-      { path: 'reports', loadComponent: () => import('./features/agency/reports-page').then(m => m.ReportsPageComponent) },
-      { path: 'team', canActivate: [roleGuard(['agency_owner'])], loadComponent: () => import('./features/agency/team-page').then(m => m.TeamPageComponent) },
-      { path: 'settings', loadComponent: () => import('./features/agency/settings-page').then(m => m.SettingsPageComponent) },
+      { path: '', loadComponent: () => import('./pages/overview/overview').then(m => m.OverviewPageComponent) },
+      { path: 'clients', loadComponent: () => import('./pages/clients/clients').then(m => m.ClientsPageComponent) },
+      { path: 'domains', loadComponent: () => import('./pages/domains/domains').then(m => m.DomainsPageComponent) },
+      { path: 'domains/:id', loadComponent: () => import('./pages/domain-detail/domain-detail').then(m => m.DomainDetailPageComponent) },
+      { path: 'monitoring', loadComponent: () => import('./pages/monitoring/monitoring').then(m => m.MonitoringPageComponent) },
+      { path: 'renewals', loadComponent: () => import('./pages/renewals/renewals').then(m => m.RenewalsPageComponent) },
+      { path: 'notifications', loadComponent: () => import('./pages/notifications/notifications').then(m => m.NotificationsPageComponent) },
+      { path: 'reports', loadComponent: () => import('./pages/reports/reports').then(m => m.ReportsPageComponent) },
+      { path: 'audit-log', loadComponent: () => import('./pages/audit-log/audit-log').then(m => m.AuditLogPageComponent) },
+      { path: 'team', canActivate: [roleGuard(['agency_owner'])], loadComponent: () => import('./pages/team/team').then(m => m.TeamPageComponent) },
+      { path: 'settings', loadComponent: () => import('./pages/settings/settings').then(m => m.SettingsPageComponent) },
     ]
   },
   {
@@ -45,12 +47,13 @@ export const routes: Routes = [
     component: AdminShellComponent,
     canActivate: [authGuard, roleGuard(['super_admin'])],
     children: [
-      { path: '', loadComponent: () => import('./features/admin/overview-page').then(m => m.AdminOverviewPageComponent) },
-      { path: 'agencies', loadComponent: () => import('./features/admin/agencies-page').then(m => m.AdminAgenciesPageComponent) },
-      { path: 'users', loadComponent: () => import('./features/admin/users-page').then(m => m.AdminUsersPageComponent) },
-      { path: 'system-monitoring', loadComponent: () => import('./features/admin/system-monitoring-page').then(m => m.AdminSystemMonitoringPageComponent) },
-      { path: 'reports', loadComponent: () => import('./features/admin/reports-page').then(m => m.AdminReportsPageComponent) },
-      { path: 'settings', loadComponent: () => import('./features/admin/settings-page').then(m => m.AdminSettingsPageComponent) },
+      { path: '', loadComponent: () => import('./pages/admin-overview/admin-overview').then(m => m.AdminOverviewPageComponent) },
+      { path: 'agencies', loadComponent: () => import('./pages/admin-agencies/admin-agencies').then(m => m.AdminAgenciesPageComponent) },
+      { path: 'users', loadComponent: () => import('./pages/admin-users/admin-users').then(m => m.AdminUsersPageComponent) },
+      { path: 'system-monitoring', loadComponent: () => import('./pages/admin-system-monitoring/admin-system-monitoring').then(m => m.AdminSystemMonitoringPageComponent) },
+      { path: 'reports', loadComponent: () => import('./pages/admin-reports/admin-reports').then(m => m.AdminReportsPageComponent) },
+      { path: 'audit-log', loadComponent: () => import('./pages/audit-log/audit-log').then(m => m.AuditLogPageComponent) },
+      { path: 'settings', loadComponent: () => import('./pages/admin-settings/admin-settings').then(m => m.AdminSettingsPageComponent) },
     ]
   },
   { path: '**', redirectTo: '' }

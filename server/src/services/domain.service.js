@@ -3,6 +3,7 @@ const { domainToASCII } = require('node:url');
 const Domain = require('../models/Domain');
 const Client = require('../models/Client');
 const MonitoringCheck = require('../models/MonitoringCheck');
+const SslCheck = require('../models/SslCheck');
 const RenewalRecord = require('../models/RenewalRecord');
 const Notification = require('../models/Notification');
 const AppError = require('../utils/AppError');
@@ -63,6 +64,15 @@ function domainDto(doc, client = null) {
 
   object.lastChecked = object.lastCheckedAt || null;
   object.verificationStatus = object.expiryConfidence === 'verified' ? 'Verified' : 'Unverified';
+  object.sslStatus = object.sslStatus || 'Unknown';
+  object.sslExpirationDate = object.sslExpirationDate || null;
+  object.sslIssuer = object.sslIssuer || '';
+  object.sslSubject = object.sslSubject || '';
+  object.sslProtocol = object.sslProtocol || '';
+  object.sslFingerprintSha256 = object.sslFingerprintSha256 || '';
+  object.lastSslCheckedAt = object.lastSslCheckedAt || null;
+  object.lastSslMessage = object.lastSslMessage || '';
+  object.lastSslErrorCode = object.lastSslErrorCode || '';
   return object;
 }
 
@@ -91,6 +101,24 @@ function buildFilter(workspaceId, query = {}) {
   }
   if (query.monitoringStatus) filter.monitoringStatus = String(query.monitoringStatus);
   if (query.renewalStatus) filter.renewalStatus = String(query.renewalStatus);
+  const sslStatuses = String(query.sslStatus || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (sslStatuses.length > 0) {
+    filter.sslStatus = sslStatuses.length === 1 ? sslStatuses[0] : { $in: sslStatuses };
+  }
+  if (query.sslExpiringWithinDays !== undefined && query.sslExpiringWithinDays !== '') {
+    const days = Number(query.sslExpiringWithinDays);
+    if (!Number.isFinite(days) || days < 0 || days > 3650) {
+      throw new AppError(422, 'sslExpiringWithinDays must be between 0 and 3650', { code: 'INVALID_QUERY' });
+    }
+    const now = new Date();
+    filter.sslExpirationDate = {
+      $gte: now,
+      $lte: new Date(now.getTime() + days * 24 * 60 * 60 * 1000),
+    };
+  }
   if (query.clientId) {
     if (!mongoose.isValidObjectId(query.clientId)) {
       throw new AppError(422, 'clientId is invalid', { code: 'INVALID_CLIENT_ID' });
@@ -123,7 +151,19 @@ async function listDomains(workspaceId, query = {}) {
   const { page, limit, skip } = pagination(reqLike(query), { defaultLimit: 20, maxLimit: 100 });
   const sort = sortOptions(
     reqLike(query),
-    ['name', 'expirationDate', 'createdAt', 'updatedAt', 'lastCheckedAt', 'domainStatus', 'renewalStatus', 'registrar'],
+    [
+      'name',
+      'expirationDate',
+      'createdAt',
+      'updatedAt',
+      'lastCheckedAt',
+      'domainStatus',
+      'renewalStatus',
+      'registrar',
+      'sslStatus',
+      'sslExpirationDate',
+      'lastSslCheckedAt',
+    ],
     '-createdAt',
   );
   const filter = buildFilter(workspaceId, query);
@@ -229,10 +269,12 @@ async function deleteDomain(workspaceId, domainId) {
   const domain = await getDomain(workspaceId, domainId);
   await Promise.all([
     MonitoringCheck.deleteMany({ workspaceId, domainId: domain._id }),
+    SslCheck.deleteMany({ workspaceId, domainId: domain._id }),
     RenewalRecord.deleteMany({ workspaceId, domainId: domain._id }),
     Notification.deleteMany({ workspaceId, domainId: domain._id }),
   ]);
   await domain.deleteOne();
+  return domain;
 }
 
 async function listChecks(workspaceId, query = {}) {
@@ -269,6 +311,41 @@ async function listChecks(workspaceId, query = {}) {
   };
 }
 
+async function listSslChecks(workspaceId, query = {}) {
+  const { page, limit, skip } = pagination(reqLike(query), { defaultLimit: 25, maxLimit: 200 });
+  const filter = { workspaceId };
+  if (query.domainId) {
+    if (!mongoose.isValidObjectId(query.domainId)) {
+      throw new AppError(422, 'domainId is invalid', { code: 'INVALID_DOMAIN_ID' });
+    }
+    filter.domainId = query.domainId;
+  }
+  if (query.status) filter.status = query.status;
+  if (query.outcome) filter.outcome = query.outcome;
+
+  const [total, checks] = await Promise.all([
+    SslCheck.countDocuments(filter),
+    SslCheck.find(filter)
+      .populate('domainId', 'name sslExpirationDate sslStatus')
+      .sort({ checkedAt: -1 })
+      .skip(skip)
+      .limit(limit),
+  ]);
+
+  return {
+    checks: checks.map((check) => {
+      const raw = check.toObject();
+      const domain = raw.domainId && typeof raw.domainId === 'object' ? raw.domainId : null;
+      return {
+        ...serialize(raw),
+        domainId: domain ? String(domain._id) : String(raw.domainId),
+        domainName: domain?.name || null,
+      };
+    }),
+    meta: paginationMeta(total, page, limit),
+  };
+}
+
 module.exports = {
   normalizeDomainName,
   domainDto,
@@ -281,5 +358,6 @@ module.exports = {
   updateManualExpiry,
   deleteDomain,
   listChecks,
+  listSslChecks,
   parseDate,
 };

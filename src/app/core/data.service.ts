@@ -1,10 +1,14 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import type {
   ApiAdminOverview,
+  ApiAuditLog,
   ApiClient,
+  ApiClientShare,
   ApiDashboard,
   ApiDomain,
   ApiDomainReport,
+  ApiImportRowResult,
+  ApiImportSummary,
   ApiMeResponse,
   ApiMonitoringCheck,
   ApiMonitoringSummary,
@@ -12,7 +16,10 @@ import type {
   ApiPlatformReport,
   ApiRenewalRecord,
   ApiRenewalReport,
+  ApiSslCheck,
+  ApiSslSummary,
   ApiSystemHealth,
+  ApiTestDeliveryResult,
   ApiUser,
   ApiWorkspace,
   ApiWorkspaceResponse,
@@ -23,6 +30,7 @@ import {
   mapDomain,
   mapNotification,
   mapRenewalRecord,
+  mapSslCheck,
   mapTeamMember,
   mapUser,
   mapWorkspace,
@@ -39,12 +47,13 @@ import type {
   ReportResult,
   ReportRow,
   Role,
+  SslCheck,
   TeamMember,
   User,
 } from './models';
 import { downloadBlob } from './utils';
 
-type ReportType = 'all' | 'expiring' | 'expired' | 'renewal';
+type ReportType = 'all' | 'expiring' | 'expired' | 'ssl' | 'renewal';
 
 @Injectable({ providedIn: 'root' })
 export class DataService {
@@ -305,6 +314,7 @@ export class DataService {
     const updated = mapDomain(response.data.domain);
     const existing = this.domainById(id);
     updated.history = existing?.history || [];
+    updated.sslHistory = existing?.sslHistory || [];
     this._domains.update((items) => items.map((item) => (item.id === id ? updated : item)));
     return updated;
   }
@@ -336,6 +346,100 @@ export class DataService {
     return response.data;
   }
 
+  async loadAuditLogs(params: QueryParams = {}, admin = false): Promise<{
+    logs: ApiAuditLog[];
+    total: number;
+    page: number;
+    limit: number;
+  }> {
+    const response = await this.api.get<{ logs: ApiAuditLog[] }>(
+      admin ? '/admin/audit-logs' : '/audit-logs',
+      params,
+    );
+    return {
+      logs: response.data.logs,
+      total: response.meta?.total ?? response.data.logs.length,
+      page: response.meta?.page ?? 1,
+      limit: response.meta?.limit ?? 25,
+    };
+  }
+
+  async loadClientShares(clientId: string): Promise<ApiClientShare[]> {
+    const response = await this.api.get<{ shares: ApiClientShare[] }>(`/shares/clients/${clientId}`);
+    return response.data.shares;
+  }
+
+  async createClientShare(clientId: string, expiresInDays: number): Promise<ApiClientShare> {
+    const response = await this.api.post<{ share: ApiClientShare }>(`/shares/clients/${clientId}`, {
+      expiresInDays,
+    });
+    return response.data.share;
+  }
+
+  async revokeClientShare(shareId: string): Promise<ApiClientShare> {
+    const response = await this.api.delete<{ share: ApiClientShare }>(`/shares/${shareId}`);
+    return response.data.share;
+  }
+
+  async importDomains(csv: string): Promise<{ summary: ApiImportSummary; results: ApiImportRowResult[] }> {
+    const response = await this.api.post<{ summary: ApiImportSummary; results: ApiImportRowResult[] }>(
+      '/domains/import',
+      { csv },
+    );
+    await this.loadWorkspaceData();
+    return response.data;
+  }
+
+  async checkSsl(id: string): Promise<{ status: string; outcome: string; message: string }> {
+    const response = await this.api.post<{
+      domain: ApiDomain;
+      check: ApiSslCheck;
+      status: string;
+      outcome: string;
+      message: string;
+    }>(`/domains/${id}/ssl-check`);
+    await this.loadWorkspaceData();
+    return {
+      status: response.data.status,
+      outcome: response.data.outcome,
+      message: response.data.message,
+    };
+  }
+
+  async checkAllSsl(): Promise<ApiSslSummary> {
+    const response = await this.api.post<ApiSslSummary>('/domains/check-ssl-all');
+    await this.loadWorkspaceData();
+    return response.data;
+  }
+
+  async loadSslChecks(domainId: string): Promise<SslCheck[]> {
+    const response = await this.api.get<{ checks: ApiSslCheck[] }>(`/domains/${domainId}/ssl-checks`, {
+      limit: 50,
+    });
+    const checks = response.data.checks.map(mapSslCheck);
+    this._domains.update((items) =>
+      items.map((item) => (item.id === domainId ? { ...item, sslHistory: checks } : item)),
+    );
+    return checks;
+  }
+
+  async updateWorkspaceSettings(payload: {
+    name?: string;
+    ownerName?: string;
+    email?: string;
+    whatsappNumber?: string;
+    emailNotificationsEnabled?: boolean;
+    whatsappNotificationsEnabled?: boolean;
+  }): Promise<Agency> {
+    const response = await this.api.patch<ApiWorkspaceResponse>('/workspace', payload);
+    const workspace = mapWorkspace(response.data.workspace);
+    this._workspace.set(workspace);
+    this._agencies.update((items) =>
+      items.map((item) => (item.id === workspace.id ? { ...item, ...workspace } : item)),
+    );
+    return workspace;
+  }
+
   // ----------------------------------------------------------------- renewals
 
   async loadRenewalHistory(domainId: string): Promise<RenewalEvent[]> {
@@ -362,6 +466,7 @@ export class DataService {
     const domain = mapDomain(response.data.domain);
     const existing = this.domainById(domainId);
     domain.history = existing?.history || [];
+    domain.sslHistory = existing?.sslHistory || [];
     this._domains.update((items) => items.map((item) => (item.id === domainId ? domain : item)));
     const record = mapRenewalRecord(response.data.record);
     this._renewalHistory.update((current) => ({
@@ -372,6 +477,22 @@ export class DataService {
   }
 
   // ------------------------------------------------------------ notifications
+
+  async sendTestNotification(): Promise<{
+    notification: AppNotification;
+    emailStatus: string;
+    whatsappStatus: string;
+    emailError: string;
+    whatsappError: string;
+  }> {
+    const response = await this.api.post<ApiTestDeliveryResult>('/notifications/test');
+    const notification = mapNotification(response.data.notification);
+    this._notifications.update((items) => [
+      notification,
+      ...items.filter((item) => item.id !== notification.id),
+    ]);
+    return { ...response.data, notification };
+  }
 
   async markNotificationRead(id: string): Promise<void> {
     await this.api.put<{ notification: ApiNotification }>(`/notifications/${id}/read`);
@@ -458,6 +579,12 @@ export class DataService {
     return response.data.summary;
   }
 
+  async runPlatformSsl(limit = 100): Promise<ApiSslSummary> {
+    const response = await this.api.post<{ summary: ApiSslSummary }>('/admin/jobs/ssl', { limit });
+    await this.loadAdminData();
+    return response.data.summary;
+  }
+
   async runNotificationJob(): Promise<Record<string, number>> {
     const response = await this.api.post<{ summary: Record<string, number> }>('/admin/jobs/notifications');
     await this.loadAdminData();
@@ -491,6 +618,10 @@ export class DataService {
         renewalStatus: row.renewalStatus || '',
         expiryConfidence: row.expiryConfidence || '',
         lastCheckedAt: row.lastCheckedAt || null,
+        sslStatus: row.sslStatus || 'Unknown',
+        sslExpirationDate: row.sslExpirationDate || null,
+        sslIssuer: row.sslIssuer || '',
+        lastSslCheckedAt: row.lastSslCheckedAt || null,
         renewalNotes: row.renewalNotes || '',
         latestRenewalAt: row.latestRenewalAt || null,
         latestRenewalActor: row.latestRenewalActor || '',

@@ -12,8 +12,8 @@
     "seed": "node server/src/scripts/seed.js",
     "seed:reset": "node server/src/scripts/seed.js --reset",
     "check:api": "node --check server/src/server.js",
-    "test:api": "node --test --test-concurrency=1 server/tests/api.test.js server/tests/rdap.test.js",
-    "test:api:unit": "node --test --test-concurrency=1 server/tests/rdap.test.js"
+    "test:api": "node --test --test-concurrency=1 server/tests/api.test.js server/tests/rdap.test.js server/tests/features.test.js",
+    "test:api:unit": "node --test --test-concurrency=1 server/tests/rdap.test.js server/tests/features.test.js"
   },
   "private": true,
   "packageManager": "npm@11.16.0",

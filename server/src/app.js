@@ -35,8 +35,8 @@ app.use(
     maxAge: 86400,
   }),
 );
-app.use(express.json({ limit: '100kb' }));
-app.use(express.urlencoded({ extended: false, limit: '100kb' }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 app.use(mongoSanitize);
 
 if (!config.isTest) {
@@ -104,6 +104,9 @@ app.use('/api/dashboard', require('./routes/dashboard.routes'));
 app.use('/api/renewals', require('./routes/renewal.routes'));
 app.use('/api/notifications', require('./routes/notification.routes'));
 app.use('/api/reports', require('./routes/report.routes'));
+app.use('/api/audit-logs', require('./routes/audit.routes'));
+app.use('/api/shares', require('./routes/share.routes'));
+app.use('/api/public/shares', require('./routes/public-share.routes'));
 app.use('/api/team', require('./routes/team.routes'));
 app.use('/api/admin', require('./routes/admin.routes'));
 

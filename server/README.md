@@ -27,8 +27,13 @@ This is **not** a mock API. Application data is stored in MongoDB, passwords are
 - Real renewal workflow with enforced transitions, notes, status history and expiry updates
 - In-app notifications with duplicate prevention and read/unread state
 - SMTP email alerts for 30-day, 7-day and expired domains
-- Cron jobs for monitoring and notification sweeps
-- Database-backed CSV reports
+- **Real TLS certificate monitoring:** live handshakes on port 443, trust validation, expiry tracking, history, bulk scans and scheduled certificate sweeps
+- **WhatsApp Cloud API alerts:** approved Meta templates, honest `not_configured`/`failed` delivery states and per-notification delivery records
+- **Bulk CSV import:** quoted CSV parsing, existing-client matching, idempotent domain updates and per-row results
+- **Read-only client share portal:** expiring and revocable 256-bit share links that expose only the client's domain portfolio and TLS/expiry states
+- **Audit logging:** workspace-scoped and platform-wide activity trails for domain, client, renewal, team, sharing, import and system operations
+- Cron jobs for monitoring, TLS and notification sweeps
+- Database-backed CSV reports, including TLS risk reporting
 - OpenAPI specification, Postman collection and automated integration tests
 
 ## Architecture
@@ -39,11 +44,12 @@ server/
     config/        environment + MongoDB connection
     controllers/   HTTP-only request/response layer
     middleware/    auth, tenant scoping, validation, errors, rate limiting
-    models/        User, Workspace, Client, Domain, MonitoringCheck,
-                   Notification, RenewalRecord
+    models/        User, Workspace, Client, Domain, MonitoringCheck, SslCheck,
+                   Notification, RenewalRecord, ClientShare, AuditLog
     routes/        versionable route modules
-    services/      business logic (auth, RDAP, monitoring, renewals, email,
-                   notifications, dashboards, reports, admin)
+    services/      business logic (auth, RDAP, TLS, monitoring, renewals, email,
+                   WhatsApp, notifications, import, sharing, audit, dashboards,
+                   reports, admin)
     jobs/          Node-Cron jobs and job status tracking
     scripts/       secure seed script
     utils/         errors, pagination, serialization, status derivation, tokens
@@ -56,6 +62,7 @@ server/
 - Node.js 18.17 or newer
 - MongoDB 6/7/8 running locally, or a MongoDB Atlas connection string
 - SMTP credentials only if you want email delivery. Email is never simulated; without SMTP the in-app notification persists and `emailStatus` is `not_configured`.
+- A Meta WhatsApp Cloud API access token, phone-number ID and approved template only if you want WhatsApp delivery. Without them, `whatsappStatus` is `not_configured`.
 
 ## Quick start
 
@@ -130,9 +137,13 @@ See `server/.env.example` for the full production template.
 | `NOTIFICATIONS_CRON` | Alert sweep, default daily at 08:00 |
 | `CRON_TIMEZONE`, `CRON_ENABLED` | Scheduler configuration |
 | `MONITORING_BATCH_SIZE`, `MONITORING_CONCURRENCY` | Registry-friendly batching |
-| `RATE_LIMIT_*` | Global/auth/monitoring limits |
+| `RATE_LIMIT_*`, `DELIVERY_RATE_LIMIT_MAX` | Global/auth/monitoring limits and test-delivery limit |
+| `SSL_MONITORING_ENABLED`, `SSL_MONITORING_CRON`, `SSL_TIMEOUT_MS`, `SSL_MINIMUM_AGE_HOURS` | Real TLS certificate monitoring |
+| `SSL_MONITORING_CONCURRENCY`, `SSL_MONITORING_BATCH_SIZE`, `SSL_RUN_ON_STARTUP` | TLS sweep sizing and startup behavior |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | Email delivery |
-| `APP_BASE_URL` | Link used in email templates |
+| `WHATSAPP_ENABLED`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | Meta WhatsApp Cloud API delivery |
+| `WHATSAPP_TEMPLATE_NAME`, `WHATSAPP_TEMPLATE_LANGUAGE`, `WHATSAPP_API_VERSION` | Approved WhatsApp template configuration |
+| `APP_BASE_URL` | Frontend URL used in email links and generated client share links |
 | `TRUST_PROXY` | Set `1` behind one reverse proxy, otherwise adjust |
 
 ## Authentication and roles
@@ -207,13 +218,17 @@ Full request/response details are in [`docs/API.md`](docs/API.md) and the OpenAP
 | Workspace | `GET /api/workspace`, `PATCH /api/workspace` |
 | Clients | `GET/POST /api/clients`, `GET/PUT/DELETE /api/clients/:id` |
 | Domains | `GET/POST /api/domains`, `GET/PUT/DELETE /api/domains/:id`, `PATCH /api/domains/:id/expiry`, `POST /api/domains/:id/check`, `POST /api/domains/check-all`, `GET /api/domains/:id/checks` |
+| TLS | `POST /api/domains/:id/ssl-check`, `POST /api/domains/check-ssl-all`, `GET /api/domains/:id/ssl-checks` |
+| Import | `POST /api/domains/import` with `{ "csv": "..." }` or `{ "rows": [...] }` |
 | Monitoring | `GET /api/monitoring/checks`, `POST /api/monitoring/check/:domainId` |
 | Dashboard | `GET /api/dashboard/summary` |
 | Renewals | `GET /api/renewals`, `PUT /api/renewals/:domainId`, `GET /api/renewals/:domainId/history`, `PATCH /api/renewals/:domainId/note` |
 | Notifications | `GET /api/notifications`, `PUT /api/notifications/:id/read`, `PUT /api/notifications/read-all`, `DELETE /api/notifications/:id` |
-| Reports | `GET /api/reports/domains`, `/expiring`, `/expired`, `/unknown`, `/renewals`, `/export/:type` |
+| Client sharing | `GET/POST /api/shares/clients/:clientId`, `DELETE /api/shares/:id`, public `GET /api/public/shares/:token` |
+| Audit | `GET /api/audit-logs`, `GET /api/audit-logs/actions`, admin `GET /api/admin/audit-logs` |
+| Reports | `GET /api/reports/domains`, `/expiring`, `/expired`, `/unknown`, `/ssl`, `/renewals`, `/export/:type` |
 | Team | `GET/POST /api/team`, `PUT/DELETE /api/team/:id` |
-| Admin | overview, system health, platform reports, workspaces, users, manual job execution |
+| Admin | overview, system health, platform reports, workspaces, users, audit logs, manual monitoring/TLS/notification job execution |
 
 ### Search, filters, sorting, pagination
 
@@ -226,7 +241,9 @@ Domains additionally support:
 - `clientId`
 - `expiringWithinDays=30`
 - `expired=true`, `unknownExpiry=true`, `hasExpiry=true|false`
-- `sortBy=name|expirationDate|createdAt|updatedAt|lastCheckedAt|domainStatus|renewalStatus|registrar`
+- `sslStatus=Valid|Expiring Soon|Expired|Invalid|Unreachable|Unknown` (comma-separated allowed)
+- `sslExpiringWithinDays=30`
+- `sortBy=name|expirationDate|createdAt|updatedAt|lastCheckedAt|domainStatus|renewalStatus|registrar|sslStatus|sslExpirationDate|lastSslCheckedAt`
 - `sortOrder=asc|desc`
 
 ## Real RDAP monitoring
@@ -260,15 +277,79 @@ Single checks return `502` (or `503` for registry rate limiting) when the live c
 `MONITORING_CRON` defaults to `0 */6 * * *`. The job selects due domains, checks them with limited concurrency, persists every result and sends alerts. The notification job (`NOTIFICATIONS_CRON`) sweeps domains expiring within 30 days and creates threshold alerts. Both jobs are also exposed to super admins for operational verification:
 
 - `POST /api/admin/jobs/monitoring` body `{ "limit": 50 }`
+- `POST /api/admin/jobs/ssl` body `{ "limit": 50 }`
 - `POST /api/admin/jobs/notifications`
 
-## Notifications and email
+## Real TLS certificate monitoring
+
+`services/ssl.service.js` performs a real `tls.connect()` handshake against port 443 for each domain. `rejectUnauthorized` is deliberately disabled so expired, self-signed, hostname-mismatched and otherwise untrusted certificates are still captured with their real certificate data instead of being hidden behind a generic connection error.
+
+Every check stores an `SslCheck` record and updates the domain:
+
+- `sslStatus`: `Valid`, `Expiring Soon`, `Expired`, `Invalid`, `Unreachable` or `Unknown`
+- `sslExpirationDate`, issuer, subject, protocol and SHA-256 fingerprint
+- `lastSslCheckedAt`, `lastSslMessage` and `lastSslErrorCode`
+
+Status rules:
+
+| Condition | Status |
+| --- | --- |
+| Certificate expiry is in the past | `Expired` (takes precedence over trust state) |
+| Trust validation failed but the certificate is still current | `Invalid` |
+| Expires within 30 days | `Expiring Soon` |
+| Trusted with more than 30 days remaining | `Valid` |
+| Handshake/connection failure | `Unreachable`, with an explicit error code |
+| No certificate presented | `Unreachable`/`SSL_NO_CERTIFICATE` |
+
+No expiry date is invented. The scheduler is controlled by `SSL_MONITORING_CRON` (default every 12 hours) and skips domains checked within `SSL_MINIMUM_AGE_HOURS`.
+
+Endpoints:
+
+- `POST /api/domains/:id/ssl-check` — one live handshake
+- `POST /api/domains/check-ssl-all` — workspace bulk sweep (up to 500)
+- `GET /api/domains/:id/ssl-checks` — certificate history
+- `GET /api/domains/:id` — includes `recentSslChecks`
+
+## Bulk CSV import
+
+`POST /api/domains/import` accepts either a CSV string or pre-parsed rows:
+
+```json
+{ "csv": "domain,clientName,clientCompany,clientEmail,registrar,expirationDate,renewalStatus,notes\nexample.com,Ada Lovelace,Analytical Engines,ada@example.com,Example Registrar,2027-12-31,Upcoming," }
+```
+
+The parser supports BOM, CRLF, quoted fields, escaped quotes and header aliases. Existing clients are matched by ID, email, then name/company; a missing client is created when enough fields are supplied. Domains are matched by `workspaceId + normalized domain name`, so a repeated import updates existing records instead of duplicating them. Manual expiry dates are stored as `manual`/`unverified` until a live RDAP check confirms them. Every row returns `created`, `updated` or `failed` with a message.
+
+## Read-only client sharing
+
+`POST /api/shares/clients/:clientId` creates a random 256-bit token with a 1–365 day expiry. The public page is `GET /api/public/shares/:token` and exposes only:
+
+- workspace display name
+- client name, company, email and phone
+- the client's domain names, registrar, expiry state, verification state and TLS status
+
+Internal notes, renewal workflow details, actor records and workspace settings are never returned. Owners/staff can list and revoke links with `GET /api/shares/clients/:clientId` and `DELETE /api/shares/:id`. Revoked or expired tokens return `404 SHARE_UNAVAILABLE`. The Angular public route is `/share/:token`.
+
+## Audit logging
+
+`services/audit.service.js` writes an `AuditLog` record for workspace, client, domain, import, renewal, team, sharing, job and report operations. Records include actor, role, action, entity, description, metadata, IP, user agent and timestamp.
+
+- Tenant users see only their own workspace trail at `GET /api/audit-logs`.
+- Platform admins can query every workspace at `GET /api/admin/audit-logs`.
+- `GET /api/audit-logs/actions` returns the supported action list.
+- Audit writes are best-effort: a logging failure is recorded in the server log and never breaks the audited operation.
+
+## Notifications, email and WhatsApp
 
 Alerts are stored in MongoDB for every workspace:
 
 - `expiry_30d` — 30 days before expiry
 - `expiry_7d` — 7 days before expiry
 - `expired` — after expiry
+- `ssl_30d` / `ssl_7d` — certificate expiry thresholds
+- `ssl_expired` — expired certificate
+- `ssl_invalid` — untrusted certificate
+- `ssl_unreachable` — failed TLS handshake
 - `monitoring_failure` — RDAP failure or unavailable expiry data
 - `system` — operational messages
 
@@ -288,6 +369,29 @@ APP_BASE_URL=https://your-frontend.example.com
 ```
 
 If SMTP is not configured, notifications are still persisted and `emailStatus` is `not_configured`. The API **never claims an email was sent** when it was not. The only external credential needed for full email verification is an SMTP account; no provider-specific code is required because standard SMTP is used.
+
+WhatsApp uses the Meta WhatsApp Cloud API with an approved template. Configure:
+
+```env
+WHATSAPP_ENABLED=true
+WHATSAPP_PROVIDER=meta
+WHATSAPP_ACCESS_TOKEN=...
+WHATSAPP_PHONE_NUMBER_ID=...
+WHATSAPP_API_VERSION=v20.0
+WHATSAPP_TEMPLATE_NAME=domainguard_alert
+WHATSAPP_TEMPLATE_LANGUAGE=en_US
+```
+
+The template body must contain exactly four text parameters, in this order:
+
+1. workspace name
+2. alert title
+3. domain name
+4. alert message
+
+Each notification stores `whatsappStatus`, `whatsappError`, `whatsappRecipients`, `whatsappSentAt` and `whatsappMessageId` independently from email delivery. A missing token, phone-number ID, template, or a workspace number that is not in international format produces `not_configured`; it never produces a fake success. Workspace alert channel preferences are managed through `PATCH /api/workspace` and are respected before any provider call is made.
+
+Agency owners can verify both channels from Settings with **Send Test Alert** or directly through `POST /api/notifications/test`. The endpoint stores a real `system` notification in the Alerts Center, attempts email and WhatsApp using the saved workspace settings, and returns `emailStatus`, `whatsappStatus`, and any provider errors. Without credentials it reports `not_configured`; it never simulates delivery. The test endpoint is limited by `DELIVERY_RATE_LIMIT_MAX` (default 10 per `RATE_LIMIT_WINDOW_MS`).
 
 ## Renewal workflow
 
@@ -311,10 +415,11 @@ Reports are generated from MongoDB with real filters and pagination:
 - expiring domains
 - expired domains
 - unknown expiry
+- TLS risk status
 - renewal status
 - CSV download with escaped fields
 
-`GET /api/reports/export/domains` and `/expiring`, `/expired`, `/unknown`, `/renewals` return `text/csv` with `Content-Disposition`.
+`GET /api/reports/export/domains`, `/expiring`, `/expired`, `/unknown`, `/ssl`, `/renewals` and `/all` return `text/csv` with `Content-Disposition`.
 
 ## Security
 
@@ -329,7 +434,8 @@ Reports are generated from MongoDB with real filters and pagination:
 - Tenant scoping middleware on every workspace resource
 - Super admin tenant access requires explicit verified workspace
 - Secrets are read from environment variables; `.env` is ignored
-- Body size limit 100kb
+- JSON/urlencoded body limit is 1 MB so CSV imports remain bounded; rows are capped at 1000 and CSV text at 900 KB
+- Share links use random 256-bit tokens, can expire, can be revoked, expose only client-safe fields and are rate limited by the global API limiter
 - Production startup requires a strong JWT secret and `MONGODB_URI`
 
 ## Testing
@@ -338,7 +444,7 @@ Reports are generated from MongoDB with real filters and pagination:
 npm run test:api
 ```
 
-Current suite: **21 tests, 21 passing** (integration + RDAP unit tests).
+Current suite: **33 tests, 33 passing** (integration, RDAP, TLS, WhatsApp, CSV and audit unit tests).
 
 It covers:
 
@@ -352,6 +458,12 @@ It covers:
 - duplicate-safe notifications/read state
 - RDAP success, no-expiry, unsupported TLD, timeout, rate-limit and invalid-response handling
 - admin jobs
+- TLS status derivation, recent-expiry precedence, unreachable input and message accuracy
+- WhatsApp number normalization and honest `not_configured` delivery states for WhatsApp and email
+- CSV parsing with BOM, CRLF, quoted commas and escaped quotes
+- bulk import idempotency, client creation, manual/unverified expiry storage and audit records
+- secure client share creation, public read-only payload, tenant isolation and revocation
+- tenant-scoped and platform-admin audit queries
 - reports and CSV
 - persistence after a database reconnect
 
@@ -398,7 +510,8 @@ The Angular frontend calls the API through relative `/api` URLs. In development,
 2. Set `NODE_ENV=production`, a 32+ character `JWT_SECRET`, and a restricted `CORS_ORIGINS`.
 3. Run `npm run seed` once with a strong super-admin password, then set `SEED_DEMO_DATA=false`.
 4. Configure SMTP and send a test notification.
-5. Run behind HTTPS and set `TRUST_PROXY` correctly.
-6. Keep `MONITORING_CONCURRENCY` modest to respect registry rate limits.
-7. Monitor `/api/health` and the admin system-health endpoint.
-8. Rotate JWT and SMTP secrets through your deployment secret manager.
+5. Configure the Meta WhatsApp token, phone-number ID and approved four-parameter template, then verify delivery against a real workspace number.
+6. Run behind HTTPS and set `TRUST_PROXY` correctly.
+7. Keep `MONITORING_CONCURRENCY` and `SSL_MONITORING_CONCURRENCY` modest to respect registry and target-server limits.
+8. Monitor `/api/health` and the admin system-health endpoint, including TLS and WhatsApp configuration state.
+9. Rotate JWT, SMTP and WhatsApp secrets through your deployment secret manager.

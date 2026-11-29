@@ -1,0 +1,36 @@
+<div class="dg-page">
+  <div class="dg-page-header">
+    <div><h1 class="dg-page-title">Analytics &amp; Reports</h1><p class="dg-page-sub mono" style="font-size:.82rem">Database-backed reports generated from current MongoDB records. CSV export is produced by the API.</p></div>
+    <div class="dg-toolbar"><button class="dg-btn primary" (click)="exportCsv()" [disabled]="loading() || !rows().length">{{ loading() ? 'Working…' : 'Export CSV' }}</button></div>
+  </div>
+  <div class="dg-card" style="padding:.8rem;margin-bottom:1rem"><div class="dg-toolbar">
+    <label class="dg-label" style="margin:0">Report</label>
+    <select class="dg-select" style="max-width:320px" [ngModel]="report()" (ngModelChange)="changeReport($event)">
+      <option value="all">All Domains Report</option>
+      <option value="expiring">Expiring Domains Report</option>
+      <option value="expired">Expired Domains Report</option>
+      <option value="ssl">TLS Certificate Risk Report</option>
+      <option value="renewal">Renewal Status Report</option>
+    </select>
+    <span class="muted small mono">{{ rows().length }} ROW(S)</span>
+  </div></div>
+  <div class="charts" style="margin-bottom:1rem">
+    <dg-chart-card title="Report Distribution" sub="Current workspace status counts" [config]="chart()" />
+    <dg-chart-card title="Expiration Timeline Buckets" sub="Workspace domains grouped by expiration horizon" [config]="timelineChart()" />
+  </div>
+  <div class="dg-table-wrap">
+    <table class="dg-table" style="min-width:1480px"><thead><tr>
+      @for (h of headers(); track h) { <th>{{ h }}</th> }
+    </tr></thead><tbody>
+      @if (loading()) {
+        <tr><td [attr.colspan]="headers().length"><div class="dg-empty">Loading report from the API…</div></td></tr>
+      } @else if (errorMessage()) {
+        <tr><td [attr.colspan]="headers().length"><div class="dg-empty">{{ errorMessage() }}</div></td></tr>
+      } @else {
+        @for (row of tableRows(); track row['_id']) {
+          <tr>@for (h of headers(); track h) { <td [class.mono]="h==='Domain'">{{ row[h] }}</td> }</tr>
+        } @empty { <tr><td [attr.colspan]="headers().length"><div class="dg-empty">No data for this report.</div></td></tr> }
+      }
+    </tbody></table>
+  </div>
+</div>

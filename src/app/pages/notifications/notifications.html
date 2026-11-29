@@ -1,0 +1,35 @@
+<div class="dg-page">
+  <div class="dg-page-header">
+    <div><h1 class="dg-page-title">Alerts Center</h1><p class="dg-page-sub mono" style="font-size:.82rem">Persistent MongoDB alerts for expirations, monitoring failures, and system events.</p></div>
+    <div class="dg-toolbar">
+      <button class="dg-btn" (click)="refresh()">Refresh</button>
+      <button class="dg-btn primary" (click)="markAll()">Mark All as Read</button>
+    </div>
+  </div>
+  <div class="dg-card" style="padding:.8rem;margin-bottom:1rem"><div class="dg-toolbar">
+    <select class="dg-select" style="max-width:240px" [ngModel]="f()" (ngModelChange)="f.set($event)">
+      <option value="all">All notifications</option><option value="unread">Unread</option><option value="30-day">30-day alerts</option><option value="7-day">7-day alerts</option><option value="expired">Expired alerts</option><option value="monitoring-failure">Monitoring failures</option><option value="ssl-30-day">TLS 30-day alerts</option><option value="ssl-7-day">TLS 7-day alerts</option><option value="ssl-expired">TLS expired</option><option value="ssl-invalid">TLS untrusted</option><option value="ssl-unreachable">TLS unreachable</option><option value="system">System</option>
+    </select>
+  </div></div>
+  <div class="list">
+    @for (n of filtered(); track n.id) {
+      <article class="dg-card item" [class.unread]="!n.read">
+        <div class="item-main">
+          <div class="top"><span [class]="'dg-badge ' + typeClass(n.type)">{{ typeLabel(n.type) }}</span>@if(!n.read){<span class="dg-badge active">New</span>}</div>
+          <h2>{{ n.title }}</h2>
+          <p>{{ n.message }}</p>
+          <div class="muted small">{{ fmtDT(n.date) }} @if(n.domainName){ · <span class="mono">{{ n.domainName }}</span>}</div>
+          <div class="channel-row">
+            @if(n.emailStatus){<span [class]="'dg-badge ' + channelClass(n.emailStatus)">Email: {{ n.emailStatus }}</span>}
+            @if(n.whatsappStatus){<span [class]="'dg-badge ' + channelClass(n.whatsappStatus)">WhatsApp: {{ n.whatsappStatus }}</span>}
+          </div>
+          @if(n.emailError || n.whatsappError){<div class="delivery-error">{{ n.emailError || n.whatsappError }}</div>}
+        </div>
+        <div class="item-actions">
+          @if (!n.read) { <button class="dg-btn sm" (click)="markRead(n.id)">Mark as Read</button> }
+          <button class="dg-btn sm danger" (click)="remove(n.id)">Delete</button>
+        </div>
+      </article>
+    } @empty { <div class="dg-empty">No notifications match the selected filter.</div> }
+  </div>
+</div>

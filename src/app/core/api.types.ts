@@ -44,6 +44,9 @@ export interface ApiWorkspace {
   status: 'Active' | 'Suspended';
   plan: string;
   ownerUserId?: string | null;
+  whatsappNumber?: string;
+  emailNotificationsEnabled?: boolean;
+  whatsappNotificationsEnabled?: boolean;
   createdAt: string;
   updatedAt?: string;
   domainCount?: number;
@@ -93,8 +96,42 @@ export interface ApiDomain {
   lastCheckedAt?: string | null;
   lastCheckStatus?: 'success' | 'failed' | 'no_expiry' | null;
   lastCheckMessage?: string;
+  sslStatus: 'Valid' | 'Expiring Soon' | 'Expired' | 'Invalid' | 'Unreachable' | 'Unknown';
+  sslExpirationDate: string | null;
+  sslIssuer: string;
+  sslSubject: string;
+  sslProtocol: string;
+  sslFingerprintSha256: string;
+  lastSslCheckedAt: string | null;
+  lastSslMessage: string;
+  lastSslErrorCode: string;
   createdAt: string;
   updatedAt?: string;
+}
+
+export interface ApiSslCheck {
+  id: string;
+  workspaceId: string;
+  domainId: string;
+  domainName?: string | null;
+  checkedAt: string;
+  outcome: 'valid' | 'expiring' | 'expired' | 'invalid' | 'unreachable' | 'unknown';
+  status: 'Valid' | 'Expiring Soon' | 'Expired' | 'Invalid' | 'Unreachable' | 'Unknown';
+  validFrom: string | null;
+  validTo: string | null;
+  daysRemaining: number | null;
+  issuer: string;
+  subject: string;
+  fingerprintSha256: string;
+  protocol: string;
+  cipher: string;
+  authorized: boolean;
+  authorizationError: string;
+  errorCode: string;
+  message: string;
+  durationMs: number;
+  trigger: string;
+  createdAt: string;
 }
 
 export interface ApiMonitoringCheck {
@@ -122,15 +159,37 @@ export interface ApiNotification {
   workspaceId: string;
   domainId: string | null;
   domainName?: string | null;
-  type: 'expiry_30d' | 'expiry_7d' | 'expired' | 'monitoring_failure' | 'system';
+  type:
+    | 'expiry_30d'
+    | 'expiry_7d'
+    | 'expired'
+    | 'monitoring_failure'
+    | 'ssl_30d'
+    | 'ssl_7d'
+    | 'ssl_expired'
+    | 'ssl_invalid'
+    | 'ssl_unreachable'
+    | 'system';
   title: string;
   message: string;
   read: boolean;
   readAt: string | null;
   emailStatus?: string;
   emailError?: string;
+  whatsappStatus?: string;
+  whatsappError?: string;
+  whatsappRecipients?: string[];
+  whatsappMessageId?: string;
   createdAt: string;
   updatedAt?: string;
+}
+
+export interface ApiTestDeliveryResult {
+  notification: ApiNotification;
+  emailStatus: string;
+  whatsappStatus: string;
+  emailError: string;
+  whatsappError: string;
 }
 
 export interface ApiRenewalRecord {
@@ -157,6 +216,12 @@ export interface ApiDashboard {
     activeDomains: number;
     healthyDomains: number;
     monitoringFailed: number;
+    sslExpiring: number;
+    sslExpired: number;
+    sslInvalid: number;
+    sslUnreachable: number;
+    sslHealthy: number;
+    sslChecked: number;
     unreadNotifications: number;
   };
   renewals: Record<string, number>;
@@ -213,14 +278,18 @@ export interface ApiSystemHealth {
       users: number;
       domains: number;
       monitoringChecks: number;
+      sslChecks: number;
       notifications: number;
     };
   };
   rdap: { challenge: string; bootstrapUrl: string };
+  ssl: { enabled: boolean; cron: string; challenge: string; note: string };
   email: { configured: boolean; note: string };
+  whatsapp: { configured: boolean; provider: string; note: string };
   jobs: {
     monitoring: ApiJobState;
     notifications: ApiJobState;
+    ssl: ApiJobState;
   };
   generatedAt: string;
 }
@@ -264,6 +333,10 @@ export interface ApiDomainReport {
     renewalStatus: string;
     expiryConfidence: string;
     lastCheckedAt: string | null;
+    sslStatus?: string;
+    sslExpirationDate?: string | null;
+    sslIssuer?: string;
+    lastSslCheckedAt?: string | null;
   }>;
   summary: Record<string, number>;
   meta?: ApiMeta;
@@ -312,6 +385,91 @@ export interface ApiMonitoringSummary {
   results: Array<{
     domainId: string;
     name: string;
+    outcome: string;
+    errorCode: string;
+    message: string;
+  }>;
+  message?: string;
+}
+
+export interface ApiAuditLog {
+  id: string;
+  workspaceId: string | null;
+  workspaceName?: string;
+  actorId: string | null;
+  actorName: string;
+  actorEmail: string;
+  actorRole: string;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  entityLabel: string;
+  description: string;
+  metadata: Record<string, unknown>;
+  ip: string;
+  userAgent: string;
+  createdAt: string;
+}
+
+export interface ApiClientShare {
+  id: string;
+  workspaceId: string;
+  clientId: string;
+  token: string;
+  url: string;
+  active: boolean;
+  expiresAt: string;
+  revokedAt: string | null;
+  lastViewedAt: string | null;
+  viewCount: number;
+  createdAt: string;
+}
+
+export interface ApiSharedClientView {
+  workspace: { name: string; ownerName: string };
+  client: { name: string; company: string; email: string; phone: string };
+  domains: Array<{
+    name: string;
+    registrar: string;
+    expirationDate: string | null;
+    daysRemaining: number | null;
+    domainStatus: string;
+    monitoringStatus: string;
+    verificationStatus: string;
+    sslStatus: string;
+    sslExpirationDate: string | null;
+  }>;
+  expiresAt: string;
+  generatedAt: string;
+}
+
+export interface ApiImportSummary {
+  total: number;
+  created: number;
+  updated: number;
+  failed: number;
+  createdClients: number;
+}
+
+export interface ApiImportRowResult {
+  row: number;
+  name: string;
+  status: 'created' | 'updated' | 'failed';
+  message: string;
+}
+
+export interface ApiSslSummary {
+  checked: number;
+  valid: number;
+  expiring: number;
+  expired: number;
+  invalid: number;
+  unreachable: number;
+  unknown: number;
+  results: Array<{
+    domainId: string;
+    name: string;
+    status: string;
     outcome: string;
     errorCode: string;
     message: string;

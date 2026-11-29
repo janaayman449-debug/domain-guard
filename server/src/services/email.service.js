@@ -5,7 +5,21 @@ const logger = require('../utils/logger');
 let transporter = null;
 
 function isConfigured() {
-  return Boolean(config.email.host && config.email.from);
+  if (!config.email.host || !config.email.from) return false;
+  // SMTP_USER without SMTP_PASS is an incomplete configuration, not an
+  // anonymous relay. Refuse it rather than attempting a guaranteed failure.
+  if (config.email.user && !config.email.pass) return false;
+  return true;
+}
+
+function configurationNote() {
+  if (!config.email.host || !config.email.from) {
+    return 'SMTP is not configured. Set SMTP_HOST, SMTP_PORT and EMAIL_FROM to enable email delivery.';
+  }
+  if (config.email.user && !config.email.pass) {
+    return 'SMTP_USER is set but SMTP_PASS is empty. Set both credentials or neither.';
+  }
+  return 'SMTP delivery is configured.';
 }
 
 function getTransporter() {
@@ -26,13 +40,13 @@ function getTransporter() {
 
 async function sendAlertEmail({ to, subject, text, html }) {
   if (!isConfigured()) {
-    return {
-      status: 'not_configured',
-      error: 'SMTP is not configured. Set SMTP_HOST, SMTP_PORT and EMAIL_FROM to enable email delivery.',
-    };
+    return { status: 'not_configured', error: configurationNote() };
   }
   if (!Array.isArray(to) || to.length === 0) {
-    return { status: 'failed', error: 'No notification recipients are available for this workspace.' };
+    return {
+      status: 'not_configured',
+      error: 'No notification recipients are available for this workspace.',
+    };
   }
 
   try {
@@ -61,9 +75,18 @@ function escapeHtml(value) {
     .replace(/'/g, '&#039;');
 }
 
-function buildExpiryEmail({ workspaceName, domainName, title, message, expirationDate, daysRemaining }) {
+function buildExpiryEmail({
+  workspaceName,
+  domainName,
+  title,
+  message,
+  expirationDate,
+  daysRemaining,
+  kind = 'domain',
+}) {
   const expiry = expirationDate ? new Date(expirationDate).toISOString().slice(0, 10) : 'unknown';
   const daysText = daysRemaining === null ? 'unknown' : String(daysRemaining);
+  const expiryLabel = kind === 'ssl' ? 'Certificate expiry' : 'Domain expiry';
   const safe = {
     workspaceName: escapeHtml(workspaceName),
     domainName: escapeHtml(domainName),
@@ -71,6 +94,7 @@ function buildExpiryEmail({ workspaceName, domainName, title, message, expiratio
     message: escapeHtml(message),
     expiry: escapeHtml(expiry),
     days: escapeHtml(daysText),
+    expiryLabel: escapeHtml(expiryLabel),
     appUrl: escapeHtml(config.email.appBaseUrl),
   };
 
@@ -81,7 +105,7 @@ function buildExpiryEmail({ workspaceName, domainName, title, message, expiratio
     '',
     `Workspace: ${workspaceName}`,
     `Domain: ${domainName}`,
-    `Expiry date: ${expiry}`,
+    `${expiryLabel} date: ${expiry}`,
     `Days remaining: ${daysText}`,
     '',
     `Open DomainGuard: ${config.email.appBaseUrl}`,
@@ -97,7 +121,7 @@ function buildExpiryEmail({ workspaceName, domainName, title, message, expiratio
       <table style="width:100%;border-collapse:collapse;margin:0 0 24px">
         <tr><td style="padding:8px 0;color:#7d8f7d">Workspace</td><td style="padding:8px 0;text-align:right">${safe.workspaceName}</td></tr>
         <tr><td style="padding:8px 0;color:#7d8f7d">Domain</td><td style="padding:8px 0;text-align:right;color:#00ff66">${safe.domainName}</td></tr>
-        <tr><td style="padding:8px 0;color:#7d8f7d">Expiry date</td><td style="padding:8px 0;text-align:right">${safe.expiry}</td></tr>
+        <tr><td style="padding:8px 0;color:#7d8f7d">${safe.expiryLabel}</td><td style="padding:8px 0;text-align:right">${safe.expiry}</td></tr>
         <tr><td style="padding:8px 0;color:#7d8f7d">Days remaining</td><td style="padding:8px 0;text-align:right">${safe.days}</td></tr>
       </table>
       <a href="${safe.appUrl}" style="display:inline-block;background:#00ff66;color:#000;text-decoration:none;padding:12px 20px;font-weight:700">Open DomainGuard</a>
@@ -109,4 +133,4 @@ function buildExpiryEmail({ workspaceName, domainName, title, message, expiratio
   return { text, html };
 }
 
-module.exports = { isConfigured, sendAlertEmail, buildExpiryEmail };
+module.exports = { isConfigured, configurationNote, sendAlertEmail, buildExpiryEmail };

@@ -1,0 +1,23 @@
+<div class="public-shell">
+  <header class="topnav">
+    <a class="brand" routerLink="/" aria-label="DomainGuard home">
+      <span class="brand-text">Domain<span>Guard</span></span>
+    </a>
+    <nav class="links" aria-label="Primary">
+      <a routerLink="/" fragment="top">Home</a>
+      <a routerLink="/" fragment="features">Features</a>
+      <a routerLink="/" fragment="how">How it works</a>
+      <a routerLink="/" fragment="security">Security</a>
+      <a routerLink="/" fragment="contact">Contact</a>
+    </nav>
+    <div class="actions">
+      @if (auth.isLoggedIn()) {
+        <a class="nav-cta" [routerLink]="auth.homeFor(auth.user()!.role)">Open Command Center</a>
+      } @else {
+        <a class="nav-login" routerLink="/auth/login">Log in</a>
+        <a class="nav-cta" routerLink="/auth/register">Get Started</a>
+      }
+    </div>
+  </header>
+  <main class="public-main"><router-outlet /></main>
+</div>

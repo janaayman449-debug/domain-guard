@@ -1,0 +1,23 @@
+<div class="dg-page">
+  <div class="dg-page-header"><div><h1 class="dg-page-title">Platform Command Center</h1><p class="dg-page-sub mono" style="font-size:.82rem">[ROOT] Cross-workspace visibility, platform health, and real administrative activity from MongoDB.</p></div></div>
+  <div class="stats">
+    <dg-stat-card label="Total Workspaces" [value]="stats()?.workspaces ?? 0" icon="▣" />
+    <dg-stat-card label="Active Workspaces" [value]="stats()?.activeWorkspaces ?? 0" icon="◈" />
+    <dg-stat-card label="Suspended" [value]="stats()?.suspendedWorkspaces ?? 0" icon="◍" accent="var(--danger)" />
+    <dg-stat-card label="Total Users" [value]="stats()?.users ?? 0" icon="◉" />
+    <dg-stat-card label="Total Domains" [value]="stats()?.domains ?? 0" icon="⬡" />
+    <dg-stat-card label="Checks / 24h" [value]="stats()?.checks24h ?? 0" icon="◌" />
+  </div>
+  <div class="charts">
+    <dg-chart-card title="Workspace Status" sub="Active vs suspended workspaces" [config]="agencyChart()" />
+    <dg-chart-card title="Platform Domain Risk" sub="Domain states across all workspaces" [config]="riskChart()" />
+  </div>
+  <div class="dg-grid" style="grid-template-columns:1fr 1fr;gap:1rem">
+    <section class="dg-card" style="padding:1rem"><h2 style="margin:0 0 .7rem;font-size:1rem">Workspaces</h2>
+      <div class="list">@for(a of agencies(); track a.id){<div class="row"><div><strong>{{a.name}}</strong><div class="muted small">{{a.ownerName || 'No owner name'}} · {{a.plan}} · {{a.domainCount}} domains</div></div><dg-badge [value]="a.status" /></div>} @empty {<div class="dg-empty">No workspaces found.</div>}</div>
+    </section>
+    <section class="dg-card" style="padding:1rem"><h2 style="margin:0 0 .7rem;font-size:1rem">Recent Platform Activity</h2>
+      <div class="list">@for(e of events().slice(0,7); track e.id){<div class="row"><div><strong>{{e.title}}</strong><div class="muted small">{{e.message}}</div></div><div class="muted small">{{fmtDT(e.date)}}</div></div>} @empty {<div class="dg-empty">No recent activity.</div>}</div>
+    </section>
+  </div>
+</div>

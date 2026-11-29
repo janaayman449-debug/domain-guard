@@ -15,6 +15,16 @@ router.patch(
   body('name').optional().trim().isLength({ min: 2, max: 120 }),
   body('ownerName').optional().trim().isLength({ min: 2, max: 120 }),
   body('email').optional({ checkFalsy: true }).trim().isEmail().normalizeEmail(),
+  body('whatsappNumber')
+    .optional({ nullable: true })
+    .custom((value) => {
+      if (value === null || value === '') return true;
+      const digits = String(value).replace(/[\s().-]/g, '');
+      return /^\+?[1-9]\d{7,14}$/.test(digits);
+    })
+    .withMessage('whatsappNumber must be an international number, for example +201234567890'),
+  body('emailNotificationsEnabled').optional().isBoolean(),
+  body('whatsappNotificationsEnabled').optional().isBoolean(),
   validate,
   controller.update,
 );

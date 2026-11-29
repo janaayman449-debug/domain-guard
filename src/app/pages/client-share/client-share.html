@@ -1,0 +1,68 @@
+<div class="share-page">
+  <div class="share-shell">
+    <div class="share-brand">
+      <a routerLink="/" class="brand-link mono">Domain<span>Guard</span></a>
+      <span class="dg-badge active">READ-ONLY CLIENT VIEW</span>
+    </div>
+
+    @if (loading()) {
+      <div class="dg-card share-panel"><div class="dg-empty">Loading the shared domain portfolio…</div></div>
+    } @else if (errorMessage()) {
+      <div class="dg-card share-panel">
+        <h1>Link unavailable</h1>
+        <p class="muted">{{ errorMessage() }}</p>
+        <a class="dg-btn" routerLink="/">Return to DomainGuard</a>
+      </div>
+    } @else if (data(); as view) {
+      <header class="share-header">
+        <div>
+          <div class="muted mono small">SHARED BY {{ view.workspace.name }}</div>
+          <h1>{{ view.client.company }}</h1>
+          <p class="muted">{{ view.client.name }} · {{ view.client.email }} @if(view.client.phone){ · {{ view.client.phone }}}</p>
+        </div>
+        <div class="share-meta">
+          <div><span>Portfolio</span><strong>{{ view.domains.length }}</strong></div>
+          <div><span>Link expires</span><strong>{{ fmt(view.expiresAt) }}</strong></div>
+        </div>
+      </header>
+
+      <div class="dg-card share-panel">
+        <div class="share-panel-head">
+          <h2>Domain Portfolio</h2>
+          <span class="muted small mono">LIVE WORKSPACE DATA · REFRESH TO UPDATE</span>
+        </div>
+        <div class="dg-table-wrap">
+          <table class="dg-table" style="min-width:780px">
+            <thead><tr><th>Domain</th><th>Registrar</th><th>Expiration</th><th>Registration</th><th>TLS</th></tr></thead>
+            <tbody>
+              @for (domain of view.domains; track domain.name) {
+                <tr>
+                  <td class="mono" style="font-weight:600">{{ domain.name }}</td>
+                  <td>{{ domain.registrar || '—' }}</td>
+                  <td>
+                    <div>{{ fmt(domain.expirationDate) }}</div>
+                    <div class="muted small">{{ domain.daysRemaining === null ? 'Unknown' : domain.daysRemaining < 0 ? (domain.daysRemaining * -1) + ' day(s) overdue' : domain.daysRemaining + ' day(s) left' }}</div>
+                  </td>
+                  <td>
+                    <dg-badge [value]="domain.domainStatus" />
+                    <div class="muted small">{{ domain.verificationStatus }}</div>
+                  </td>
+                  <td>
+                    <dg-badge [value]="domain.sslStatus" />
+                    <div class="muted small">{{ fmt(domain.sslExpirationDate) }}</div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="5"><div class="dg-empty">No domains are currently linked to this client.</div></td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="share-foot">
+          <span>This view is read-only and does not expose internal notes, renewal workflow, or workspace settings.</span>
+          <button class="dg-btn sm" (click)="load()">Refresh</button>
+        </div>
+      </div>
+    }
+  </div>
+</div>

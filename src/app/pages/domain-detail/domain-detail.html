@@ -1,0 +1,75 @@
+<div class="dg-page">
+  @if (domain(); as d) {
+    <div class="dg-page-header">
+      <div><a routerLink="/app/domains" class="muted mono" style="font-size:.8rem">← DOMAIN REGISTRY</a><h1 class="dg-page-title mono" style="margin-top:.2rem">{{ d.name }}</h1><p class="dg-page-sub mono" style="font-size:.82rem">Asset profile, live RDAP history, TLS certificate intelligence, and renewal context from MongoDB.</p></div>
+      <div class="dg-toolbar">
+        <a class="dg-btn sm" routerLink="/app/monitoring">LIVE MONITORING</a>
+        <button class="dg-btn" (click)="checkSsl()" [disabled]="sslChecking()">{{ sslChecking() ? 'TLS SCANNING…' : 'SCAN TLS' }}</button>
+        <button class="dg-btn primary" (click)="check()" [disabled]="checking()">{{ checking() ? 'SCANNING…' : 'SCAN RDAP' }}</button>
+      </div>
+    </div>
+    <div class="grid">
+      <section class="dg-card panel">
+        <h2>Domain Information</h2>
+        <div class="kv">
+          <div><span>Associated Client</span><strong>{{ clientName(d.clientId) }}</strong></div>
+          <div><span>Registrar</span><strong>{{ d.registrar || '—' }}</strong></div>
+          <div><span>Expiration Date</span><strong>{{ fmt(d.expirationDate) }} @if(days(d.expirationDate) !== null){<span class="muted">({{ days(d.expirationDate) }} days)</span>}</strong></div>
+          <div><span>Expiration Data Source</span><strong>{{ d.expirationSource }}</strong></div>
+          <div><span>Monitoring Status</span><dg-badge [value]="d.monitoringStatus" /></div>
+          <div><span>Last Checked</span><strong>{{ fmtDT(d.lastChecked) }}</strong></div>
+          <div><span>Domain Status</span><dg-badge [value]="d.domainStatus" /></div>
+          <div><span>Verification</span><dg-badge [value]="d.verificationStatus" /></div>
+          <div><span>Renewal Status</span><dg-badge [value]="d.renewalStatus" /></div>
+          <div><span>Expiry Confidence</span><strong>{{ d.expiryConfidence || 'unknown' }}</strong></div>
+          <div style="grid-column:1/-1"><span>Renewal Notes</span><div>{{ d.renewalNotes || '—' }}</div></div>
+          <div style="grid-column:1/-1"><span>Latest Monitoring Message</span><div>{{ d.lastCheckMessage || 'No live RDAP check has run yet.' }}</div></div>
+        </div>
+      </section>
+      <section class="dg-card panel">
+        <h2>TLS Certificate</h2>
+        <div class="kv">
+          <div><span>Certificate Status</span><dg-badge [value]="d.sslStatus" /></div>
+          <div><span>Certificate Expiry</span><strong>{{ fmt(d.sslExpirationDate) }} @if(days(d.sslExpirationDate) !== null){<span class="muted">({{ days(d.sslExpirationDate) }} days)</span>}</strong></div>
+          <div><span>Issuer</span><strong>{{ d.sslIssuer || '—' }}</strong></div>
+          <div><span>Subject</span><strong>{{ d.sslSubject || '—' }}</strong></div>
+          <div><span>Protocol</span><strong>{{ d.sslProtocol || '—' }}</strong></div>
+          <div><span>Last TLS Check</span><strong>{{ fmtDT(d.lastSslCheckedAt) }}</strong></div>
+          <div style="grid-column:1/-1"><span>Latest TLS Message</span><div>{{ d.lastSslMessage || 'No TLS handshake has run yet.' }}</div></div>
+          @if (d.lastSslErrorCode) {
+            <div style="grid-column:1/-1"><span>Error Code</span><div class="mono">{{ d.lastSslErrorCode }}</div></div>
+          }
+        </div>
+        <div class="dg-toolbar" style="margin-top:.8rem">
+          <button class="dg-btn primary" (click)="checkSsl()" [disabled]="sslChecking()">{{ sslChecking() ? 'CHECKING…' : 'RUN TLS CHECK' }}</button>
+        </div>
+      </section>
+      <section class="dg-card panel">
+        <h2>Monitoring History</h2>
+        <div class="history">
+          @for (h of d.history; track h.id) {
+            <div class="h-item">
+              <div class="h-top"><dg-badge [value]="h.result" /><span class="muted small">{{ fmtDT(h.date) }}</span></div>
+              <div>{{ h.message }}</div>
+              <div class="muted small">Source: {{ h.source }} @if(h.expirationDate){ — Expiration: {{ fmt(h.expirationDate) }}}</div>
+            </div>
+          } @empty { <div class="dg-empty">No monitoring history recorded.</div> }
+        </div>
+      </section>
+      <section class="dg-card panel">
+        <h2>TLS Check History</h2>
+        <div class="history">
+          @for (h of sslChecks(); track h.id) {
+            <div class="h-item">
+              <div class="h-top"><dg-badge [value]="h.status" /><span class="muted small">{{ fmtDT(h.date) }}</span></div>
+              <div>{{ h.message }}</div>
+              <div class="muted small">Issuer: {{ h.issuer || '—' }} @if(h.validTo){ — Valid to: {{ fmt(h.validTo) }}} @if(h.durationMs){ — {{ h.durationMs }}ms }</div>
+            </div>
+          } @empty { <div class="dg-empty">No TLS checks recorded. Run a real handshake with “SCAN TLS”.</div> }
+        </div>
+      </section>
+    </div>
+  } @else {
+    <div class="dg-empty">Domain not found. <a routerLink="/app/domains">Return to domains</a>.</div>
+  }
+</div>

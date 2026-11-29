@@ -1,0 +1,74 @@
+<div class="dg-page">
+  <div class="dg-page-header">
+    <div><h1 class="dg-page-title">System Overview</h1><p class="dg-page-sub mono" style="font-size:.82rem">AGENCY COMMAND CENTER // portfolio health, renewal risk, and monitoring signals.</p></div>
+    <div class="dg-toolbar"><a class="dg-btn sm" routerLink="/app/domains">DOMAIN REGISTRY</a><a class="dg-btn sm primary" routerLink="/app/monitoring">RUN MONITORING</a></div>
+  </div>
+
+  <div class="command-top">
+    <section class="dg-card cyber-panel feature-panel scanline-sweep">
+      <div class="feature-head mono"><span class="sys-online" style="font-size:.68rem">Live Feed</span><span>DOMAIN NETWORK OVERVIEW</span></div>
+      <div class="feature-body">
+        <div class="net-stats">
+          <div class="net-main"><div class="net-val display neon-text">{{ domains().length }}</div><div class="mono muted">ASSETS TRACKED</div></div>
+          <div class="net-risk">
+            <div class="risk-row"><span class="mono">EXPIRING</span><strong style="color:var(--warning)">{{ expiringSoon().length }}</strong></div>
+            <div class="risk-row"><span class="mono">EXPIRED</span><strong style="color:var(--danger)">{{ expired().length }}</strong></div>
+            <div class="risk-row"><span class="mono">TLS AT RISK</span><strong style="color:var(--danger)">{{ sslAtRisk().length }}</strong></div>
+            <div class="risk-row"><span class="mono">UNKNOWN</span><strong style="color:var(--neon-2)">{{ unknown().length }}</strong></div>
+            <div class="risk-row"><span class="mono">ALERTS</span><strong class="neon-text">{{ unread() }}</strong></div>
+          </div>
+        </div>
+        <div class="net-bar mono"><span>PORTFOLIO HEALTH</span><div class="track"><i [style.width.%]="healthPct()"></i></div><span class="neon-text">{{ healthPct() }}%</span></div>
+      </div>
+    </section>
+    <div class="stats-side stagger">
+      <dg-stat-card label="Total Domains" [value]="domains().length" icon="⬡" />
+      <dg-stat-card label="Total Clients" [value]="clients().length" icon="◉" />
+      <dg-stat-card label="Expiring Soon" [value]="expiringSoon().length" icon="◔" accent="var(--warning)" />
+      <dg-stat-card label="Expired Domains" [value]="expired().length" icon="◍" accent="var(--danger)" />
+      <dg-stat-card label="TLS At Risk" [value]="sslAtRisk().length" icon="🔒" accent="var(--danger)" />
+      <dg-stat-card label="TLS Expiring" [value]="sslExpiring().length" icon="⏳" accent="var(--warning)" />
+      <dg-stat-card label="Unknown Expiration" [value]="unknown().length" icon="?" accent="var(--neon-2)" />
+      <dg-stat-card label="Unread Alerts" [value]="unread()" icon="◌" />
+    </div>
+  </div>
+
+  <div class="charts">
+    <dg-chart-card title="Domain Expiration Overview" sub="Portfolio distribution by expiration state" [config]="expirationChart()" />
+    <dg-chart-card title="Renewal Status Distribution" sub="Workflow states across monitored assets" [config]="renewalChart()" />
+  </div>
+  <div class="panels">
+    <section class="dg-card panel cyber-panel">
+      <div class="panel-head"><h2 class="mono">RECENT MONITORING ACTIVITY</h2><a routerLink="/app/monitoring">Live Monitoring</a></div>
+      <div class="list">
+        @for (a of recentActivity(); track a.id) {
+          <div class="row"><div><div class="mono strong">{{ a.domain }}</div><div class="muted small">{{ a.message }}</div></div><div class="right"><dg-badge [value]="a.result" /><div class="muted small mono">{{ fmtDT(a.date) }}</div></div></div>
+        } @empty { <div class="dg-empty">No monitoring activity yet.</div> }
+      </div>
+    </section>
+    <section class="dg-card panel cyber-panel">
+      <div class="panel-head"><h2 class="mono">UPCOMING EXPIRATIONS</h2><a routerLink="/app/renewals">Renewal Ops</a></div>
+      <div class="list">
+        @for (d of upcoming(); track d.id) {
+          <a class="row link" [routerLink]="['/app/domains', d.id]"><div><div class="mono strong">{{ d.name }}</div><div class="muted small">{{ clientName(d.clientId) }} · {{ fmt(d.expirationDate) }}</div></div><div class="right"><dg-badge [value]="d.domainStatus" /><div class="muted small mono">{{ days(d.expirationDate) }}</div></div></a>
+        } @empty { <div class="dg-empty">No upcoming expirations in the next window.</div> }
+      </div>
+    </section>
+    <section class="dg-card panel cyber-panel">
+      <div class="panel-head"><h2 class="mono">RECENT ALERTS</h2><a routerLink="/app/notifications">Alerts Center</a></div>
+      <div class="list">
+        @for (n of recentNotifications(); track n.id) {
+          <div class="row"><div><div class="strong">{{ n.title }}</div><div class="muted small">{{ n.message }}</div></div><div class="right"><span class="dg-badge" [class.active]="!n.read" [class.unknown]="n.read">{{ n.read ? 'Read':'New' }}</span><div class="muted small mono">{{ fmtDT(n.date) }}</div></div></div>
+        } @empty { <div class="dg-empty">No alerts.</div> }
+      </div>
+    </section>
+    <section class="dg-card panel cyber-panel">
+      <div class="panel-head"><h2 class="mono">DOMAIN HEALTH</h2><a routerLink="/app/domains">All Assets</a></div>
+      <div class="health">
+        @for (d of domains().slice(0,6); track d.id) {
+          <div class="health-row"><div class="mono">{{ d.name }}</div><div class="health-meta"><dg-badge [value]="d.monitoringStatus" /><dg-badge [value]="d.verificationStatus" /><dg-badge [value]="d.sslStatus" /></div></div>
+        } @empty { <div class="dg-empty">Add domains to see health signals.</div> }
+      </div>
+    </section>
+  </div>
+</div>

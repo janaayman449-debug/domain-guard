@@ -5,6 +5,7 @@ const {
   RENEWAL_STATUSES,
   EXPIRY_CONFIDENCE,
   MONITORING_OUTCOMES,
+  SSL_STATUSES,
 } = require('../utils/constants');
 
 const domainSchema = new mongoose.Schema(
@@ -30,6 +31,18 @@ const domainSchema = new mongoose.Schema(
     lastCheckStatus: { type: String, enum: [...MONITORING_OUTCOMES, null], default: null },
     lastCheckMessage: { type: String, trim: true, maxlength: 1000, default: '' },
     rdapStatuses: { type: [String], default: [] },
+
+    // TLS certificate intelligence. These values come from a real TLS handshake.
+    sslStatus: { type: String, enum: SSL_STATUSES, default: 'Unknown', index: true },
+    sslExpirationDate: { type: Date, default: null, index: true },
+    sslIssuer: { type: String, trim: true, maxlength: 300, default: '' },
+    sslSubject: { type: String, trim: true, maxlength: 300, default: '' },
+    sslProtocol: { type: String, trim: true, maxlength: 40, default: '' },
+    sslFingerprintSha256: { type: String, trim: true, maxlength: 200, default: '' },
+    lastSslCheckedAt: { type: Date, default: null },
+    lastSslMessage: { type: String, trim: true, maxlength: 1000, default: '' },
+    lastSslErrorCode: { type: String, trim: true, maxlength: 80, default: '' },
+
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   },
   { timestamps: true },
@@ -50,6 +63,7 @@ domainSchema.index({ workspaceId: 1, domainStatus: 1, expirationDate: 1 });
 domainSchema.index({ workspaceId: 1, renewalStatus: 1 });
 domainSchema.index({ workspaceId: 1, clientId: 1 });
 domainSchema.index({ workspaceId: 1, lastCheckedAt: 1 });
+domainSchema.index({ workspaceId: 1, sslStatus: 1, sslExpirationDate: 1 });
 domainSchema.index({ domainStatus: 1, expirationDate: 1 });
 
 module.exports = mongoose.model('Domain', domainSchema);

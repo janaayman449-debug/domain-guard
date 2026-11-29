@@ -50,6 +50,7 @@ module.exports = Object.freeze({
     max: number(process.env.RATE_LIMIT_MAX, 300),
     authMax: number(process.env.AUTH_RATE_LIMIT_MAX, 20),
     monitoringMax: number(process.env.MONITORING_RATE_LIMIT_MAX, 60),
+    deliveryMax: number(process.env.DELIVERY_RATE_LIMIT_MAX, 10),
   },
   rdap: {
     bootstrapUrl: process.env.RDAP_BOOTSTRAP_URL || 'https://data.iana.org/rdap/dns.json',
@@ -66,6 +67,25 @@ module.exports = Object.freeze({
     notificationsCron: process.env.NOTIFICATIONS_CRON || '0 8 * * *',
     cronEnabled: bool(process.env.CRON_ENABLED, true),
     timezone: process.env.CRON_TIMEZONE || 'UTC',
+  },
+  ssl: {
+    enabled: bool(process.env.SSL_MONITORING_ENABLED, true),
+    cron: process.env.SSL_MONITORING_CRON || '15 */12 * * *',
+    concurrency: Math.min(Math.max(number(process.env.SSL_MONITORING_CONCURRENCY, 4), 1), 12),
+    batchSize: Math.max(number(process.env.SSL_MONITORING_BATCH_SIZE, 250), 1),
+    timeoutMs: Math.min(Math.max(number(process.env.SSL_TIMEOUT_MS, 10000), 1000), 60000),
+    minimumAgeHours: Math.min(Math.max(number(process.env.SSL_MINIMUM_AGE_HOURS, 12), 1), 168),
+    runOnStartup: bool(process.env.SSL_RUN_ON_STARTUP, false),
+  },
+  whatsapp: {
+    enabled: bool(process.env.WHATSAPP_ENABLED, true),
+    provider: process.env.WHATSAPP_PROVIDER || 'meta',
+    accessToken: process.env.WHATSAPP_ACCESS_TOKEN || '',
+    phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID || '',
+    apiVersion: process.env.WHATSAPP_API_VERSION || 'v20.0',
+    templateName: process.env.WHATSAPP_TEMPLATE_NAME || '',
+    templateLanguage: process.env.WHATSAPP_TEMPLATE_LANGUAGE || 'en_US',
+    timeoutMs: Math.min(Math.max(number(process.env.WHATSAPP_TIMEOUT_MS, 10000), 1000), 60000),
   },
   email: {
     host: process.env.SMTP_HOST || '',

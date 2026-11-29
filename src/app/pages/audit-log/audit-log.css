@@ -1,0 +1,2 @@
+.pager{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-top:.8rem}
+.ua{max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

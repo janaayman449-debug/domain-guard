@@ -11,10 +11,11 @@ router.get('/domains', controller.allDomains);
 router.get('/expiring', controller.expiringDomains);
 router.get('/expired', controller.expiredDomains);
 router.get('/unknown', controller.unknownDomains);
+router.get('/ssl', controller.sslDomains);
 router.get('/renewals', controller.renewals);
 router.get(
   '/export/:type',
-  param('type').isIn(['domains', 'all', 'expiring', 'expired', 'unknown', 'renewals']),
+  param('type').isIn(['domains', 'all', 'expiring', 'expired', 'unknown', 'ssl', 'renewals']),
   validate,
   controller.exportCsv,
 );

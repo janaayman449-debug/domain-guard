@@ -1,0 +1,15 @@
+@if (open()) {
+  <div class="cmdk-backdrop" (click)="close()" (keydown.escape)="close()">
+    <div class="cmdk" (click)="$event.stopPropagation()" role="dialog" aria-label="Command palette">
+      <input #q class="cmdk-input" placeholder="Type a command or destination…" [ngModel]="query()" (ngModelChange)="query.set($event); idx.set(0)" (keydown)="onKey($event)" />
+      <div class="cmdk-list">
+        @for (c of filtered(); track c.label; let i = $index) {
+          <button class="cmdk-item" [class.active]="i===idx()" (click)="run(c)" (mouseenter)="idx.set(i)">
+            <span>{{ c.label }}</span><span class="hint">{{ c.hint }}</span>
+          </button>
+        } @empty { <div class="dg-empty" style="margin:.35rem">No matching commands.</div> }
+      </div>
+      <div class="cmdk-foot"><span><span class="cmdk-kbd">↑↓</span> navigate</span><span><span class="cmdk-kbd">Enter</span> run</span><span><span class="cmdk-kbd">Esc</span> close</span><span><span class="cmdk-kbd">Ctrl</span>+<span class="cmdk-kbd">K</span> toggle</span></div>
+    </div>
+  </div>
+}

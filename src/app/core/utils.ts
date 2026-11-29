@@ -14,7 +14,8 @@ export function daysUntil(value: string | null | undefined): number | null {
   if (!value) return null;
   const d = new Date(value).getTime();
   if (isNaN(d)) return null;
-  return Math.ceil((d - Date.now()) / 86400000);
+  const diff = d - Date.now();
+  return diff >= 0 ? Math.ceil(diff / 86400000) : Math.floor(diff / 86400000);
 }
 export function statusClass(s: string): string {
   return s.toLowerCase().replace(/\s+/g, '-');

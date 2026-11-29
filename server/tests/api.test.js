@@ -588,3 +588,206 @@ describe('reports and persistence', () => {
     assert.equal(response.body.data.domain.id, domain1.id);
   });
 });
+
+describe('bulk import, client sharing and audit logs', () => {
+  it('imports CSV rows idempotently, creates clients and records an audit entry', async () => {
+    const expiry = new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const csv = [
+      'domain,clientName,clientCompany,clientEmail,registrar,expirationDate,renewalStatus,notes',
+      `import-one.com,Ada Lovelace,Analytical Engines,ada@import.test,Import Registrar,${expiry},Upcoming,Imported from CSV`,
+      'example.com,Lena Ortiz,Ortiz Commerce Updated,lena@ortiz.example,,,,',
+    ].join('\n');
+
+    const imported = await request(app)
+      .post('/api/domains/import')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ csv });
+    assert.equal(imported.status, 201, JSON.stringify(imported.body));
+    assert.equal(imported.body.data.summary.total, 2);
+    assert.equal(imported.body.data.summary.created, 1);
+    assert.equal(imported.body.data.summary.updated, 1);
+    assert.equal(imported.body.data.summary.failed, 0);
+    assert.equal(imported.body.data.summary.createdClients, 1);
+
+    const listed = await request(app)
+      .get('/api/domains?q=import-one.com&limit=10')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(listed.status, 200);
+    assert.equal(listed.body.data.domains.length, 1);
+    const importedDomain = listed.body.data.domains[0];
+    assert.equal(importedDomain.client.company, 'Analytical Engines');
+    assert.equal(importedDomain.registrar, 'Import Registrar');
+    assert.equal(importedDomain.expiryConfidence, 'unverified');
+    assert.equal(importedDomain.expirationSource, 'manual');
+
+    const auditLogs = await request(app)
+      .get('/api/audit-logs?action=domain.imported')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(auditLogs.status, 200);
+    assert.ok(auditLogs.body.data.logs.length >= 1);
+    assert.equal(auditLogs.body.data.logs[0].workspaceId, workspace1.id);
+    assert.equal(auditLogs.body.data.logs[0].metadata.total, 2);
+
+    const secondImport = await request(app)
+      .post('/api/domains/import')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ csv });
+    assert.equal(secondImport.status, 201);
+    assert.equal(secondImport.body.data.summary.created, 0);
+    assert.equal(secondImport.body.data.summary.updated, 2);
+  });
+
+  it('creates a revocable read-only client share and keeps internal fields private', async () => {
+    const created = await request(app)
+      .post(`/api/shares/clients/${client1.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ expiresInDays: 7 });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const share = created.body.data.share;
+    assert.equal(share.active, true);
+    assert.match(share.token, /^[a-f0-9]{64}$/);
+    assert.match(share.url, new RegExp(`/share/${share.token}$`));
+    assert.equal(share.viewCount, 0);
+
+    const publicView = await request(app).get(`/api/public/shares/${share.token}`);
+    assert.equal(publicView.status, 200, JSON.stringify(publicView.body));
+    const view = publicView.body.data;
+    assert.equal(view.workspace.name, 'Workspace One');
+    assert.equal(view.client.company, 'Ortiz Commerce Updated');
+    assert.equal(view.client.notes, undefined);
+    assert.equal(view.token, undefined);
+    assert.ok(view.domains.some((domain) => domain.name === 'example.com'));
+    assert.ok(view.domains.every((domain) => domain.workspaceId === undefined));
+    assert.ok(view.domains.every((domain) => domain.notes === undefined));
+
+    const listed = await request(app)
+      .get(`/api/shares/clients/${client1.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(listed.status, 200);
+    assert.equal(listed.body.data.shares[0].viewCount, 1);
+    assert.ok(listed.body.data.shares[0].lastViewedAt);
+
+    const crossTenant = await request(app)
+      .post(`/api/shares/clients/${client1.id}`)
+      .set('Authorization', `Bearer ${secondToken}`)
+      .send({ expiresInDays: 7 });
+    assert.equal(crossTenant.status, 404);
+
+    const revoked = await request(app)
+      .delete(`/api/shares/${share.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(revoked.status, 200);
+    assert.equal(revoked.body.data.share.active, false);
+
+    const afterRevoke = await request(app).get(`/api/public/shares/${share.token}`);
+    assert.equal(afterRevoke.status, 404);
+    assert.equal(afterRevoke.body.error.code, 'SHARE_UNAVAILABLE');
+
+    const shareAudit = await request(app)
+      .get('/api/audit-logs?q=share')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(shareAudit.status, 200);
+    const actions = shareAudit.body.data.logs.map((log) => log.action);
+    assert.ok(actions.includes('client.share_created'));
+    assert.ok(actions.includes('client.share_revoked'));
+  });
+
+  it('records notification delivery honestly when WhatsApp and email are not configured', async () => {
+    const expirationDate = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
+    const created = await request(app)
+      .post('/api/domains')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'notify-honest.test', clientId: client1.id, expirationDate });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+
+    const Workspace = require('../src/models/Workspace');
+    await Workspace.findByIdAndUpdate(workspace1.id, {
+      whatsappNumber: '+201234567890',
+      whatsappNotificationsEnabled: true,
+    });
+
+    const Domain = require('../src/models/Domain');
+    const notificationService = require('../src/services/notification.service');
+    const domain = await Domain.findById(created.body.data.domain.id);
+    const result = await notificationService.notifyDomainExpiry(domain);
+    assert.equal(result.created, true);
+    assert.equal(result.notification.emailStatus, 'not_configured');
+    assert.equal(result.notification.whatsappStatus, 'not_configured');
+    assert.match(result.notification.whatsappError, /not configured/i);
+    assert.deepEqual(result.notification.whatsappRecipients, ['+201234567890']);
+    assert.ok(result.notification.emailRecipients.includes('owner1@test.local'));
+  });
+
+  it('creates a real test alert and reports delivery status without simulating success', async () => {
+    const Workspace = require('../src/models/Workspace');
+    await Workspace.findByIdAndUpdate(workspace1.id, {
+      emailNotificationsEnabled: true,
+      whatsappNotificationsEnabled: true,
+    });
+
+    const tested = await request(app)
+      .post('/api/notifications/test')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({});
+    assert.equal(tested.status, 200, JSON.stringify(tested.body));
+    assert.equal(tested.body.data.emailStatus, 'not_configured');
+    assert.equal(tested.body.data.whatsappStatus, 'not_configured');
+    assert.match(tested.body.data.emailError, /SMTP is not configured/i);
+    assert.match(tested.body.data.whatsappError, /not configured/i);
+    assert.equal(tested.body.data.notification.type, 'system');
+    assert.equal(tested.body.data.notification.read, false);
+
+    const audit = await request(app)
+      .get('/api/audit-logs?action=notification.test_sent')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(audit.status, 200);
+    assert.ok(audit.body.data.logs.some((log) => log.action === 'notification.test_sent'));
+
+    await Workspace.findByIdAndUpdate(workspace1.id, {
+      emailNotificationsEnabled: false,
+      whatsappNotificationsEnabled: false,
+    });
+    const disabled = await request(app)
+      .post('/api/notifications/test')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({});
+    assert.equal(disabled.status, 200, JSON.stringify(disabled.body));
+    assert.equal(disabled.body.data.emailStatus, 'not_configured');
+    assert.match(disabled.body.data.emailError, /disabled/i);
+    assert.equal(disabled.body.data.whatsappStatus, 'not_configured');
+    assert.match(disabled.body.data.whatsappError, /disabled/i);
+
+    await Workspace.findByIdAndUpdate(workspace1.id, {
+      emailNotificationsEnabled: true,
+      whatsappNotificationsEnabled: true,
+    });
+  });
+
+  it('scopes tenant audit logs and lets platform admins inspect every workspace', async () => {
+    const tenant = await request(app)
+      .get('/api/audit-logs?limit=200')
+      .set('Authorization', `Bearer ${secondToken}`);
+    assert.equal(tenant.status, 200);
+    assert.ok(tenant.body.data.logs.length >= 1);
+    assert.ok(tenant.body.data.logs.every((log) => log.workspaceId === workspace2.id));
+
+    const admin = await request(app)
+      .get('/api/admin/audit-logs?limit=200')
+      .set('Authorization', `Bearer ${superToken}`);
+    assert.equal(admin.status, 200);
+    assert.ok(admin.body.data.logs.some((log) => log.workspaceName === 'Workspace One'));
+    assert.ok(admin.body.data.logs.some((log) => log.action === 'domain.imported'));
+
+    const forbidden = await request(app)
+      .get('/api/admin/audit-logs')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(forbidden.status, 403);
+
+    const actions = await request(app)
+      .get('/api/audit-logs/actions')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    assert.equal(actions.status, 200);
+    assert.ok(actions.body.data.actions.includes('domain.imported'));
+    assert.ok(actions.body.data.actions.includes('client.share_created'));
+  });
+});

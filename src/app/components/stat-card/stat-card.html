@@ -1,0 +1,8 @@
+<div class="dg-card stat" [style.--accent]="accent()">
+  <div class="stat-top">
+    <div class="label">{{ label() }}</div>
+    <div class="icon" aria-hidden="true">{{ icon() }}</div>
+  </div>
+  <div class="value">{{ value() }}</div>
+  @if (sub()) { <div class="sub muted">{{ sub() }}</div> }
+</div>

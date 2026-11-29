@@ -9,13 +9,17 @@ function expirationDate(value) {
 function daysUntil(dateValue, now = new Date()) {
   const date = expirationDate(dateValue);
   if (!date) return null;
-  return Math.ceil((date.getTime() - now.getTime()) / DAY_MS);
+  const diff = date.getTime() - now.getTime();
+  // Round up while future so "less than a day left" is 1, and round down once
+  // past so a domain that expired two hours ago is -1 rather than 0.
+  return diff >= 0 ? Math.ceil(diff / DAY_MS) : Math.floor(diff / DAY_MS);
 }
 
 function deriveDomainStatus(expiresAt, now = new Date()) {
-  const days = daysUntil(expiresAt, now);
-  if (days === null) return 'Unknown';
-  if (days < 0) return 'Expired';
+  const date = expirationDate(expiresAt);
+  if (!date) return 'Unknown';
+  const days = daysUntil(date, now);
+  if (date.getTime() <= now.getTime()) return 'Expired';
   if (days <= 30) return 'Expiring Soon';
   return 'Active';
 }
