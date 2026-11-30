@@ -114,11 +114,10 @@
   line-height: 1;
   white-space: nowrap;
   box-shadow: 0 8px 22px rgba(94, 234, 212, .12);
-  transition: transform .15s ease, box-shadow .15s ease;
+  transition: box-shadow .15s ease;
 }
 
 .nav-cta:hover {
-  transform: translateY(-1px);
   box-shadow: 0 12px 28px rgba(94, 234, 212, .18);
   color: #05060a;
   text-shadow: none;

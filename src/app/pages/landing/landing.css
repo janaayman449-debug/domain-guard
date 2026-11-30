@@ -59,7 +59,6 @@
 
 .hero-stage {
   position: relative;
-  z-index: 2;
   width: 100%;
   max-width: 1440px;
   min-height: calc(100svh - 65px);
@@ -78,7 +77,7 @@
   z-index: 2;
   text-align: center;
   font-family: var(--display);
-  font-size: clamp(2rem, 11.2vw, 10.2rem);
+  font-size: clamp(2rem, 9.5vw, 8.8rem);
   font-weight: 700;
   line-height: .9;
   letter-spacing: -.045em;
@@ -86,7 +85,10 @@
 }
 
 .hero-line {
-  display: block;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: clamp(240px, 24vw, 330px);
   white-space: nowrap;
 }
 
@@ -144,21 +146,21 @@
 
 .figure-hood {
   z-index: 3;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 78%, transparent 100%);
 }
 
-.figure-body::before {
+.hero::after {
   content: '';
   position: absolute;
   left: 50%;
-  bottom: 4%;
-  width: 112%;
-  height: 74%;
+  top: 12%;
+  width: min(980px, 86vw);
+  height: 88%;
   transform: translateX(-50%);
-  border-radius: 50%;
-  background:
-    radial-gradient(ellipse at 50% 72%, rgba(203, 213, 225, .10), transparent 58%),
-    radial-gradient(ellipse, rgba(94, 234, 212, .09), rgba(139, 92, 246, .05) 46%, transparent 70%);
-  z-index: -1;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 52%, rgba(0, 0, 0, .86) 0%, rgba(0, 0, 0, .6) 42%, transparent 72%);
 }
 
 .hero-figure img {
@@ -166,6 +168,11 @@
   width: 100%;
   height: auto;
   user-select: none;
+}
+
+.figure-body img {
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 70%, transparent 98%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 70%, transparent 98%);
 }
 
 .hero-bottom {
@@ -199,7 +206,7 @@
   line-height: 1;
   text-decoration: none;
   white-space: nowrap;
-  transition: transform .15s ease, box-shadow .15s ease, background .15s ease, border-color .15s ease;
+  transition: box-shadow .15s ease, background .15s ease, border-color .15s ease;
 }
 
 .hero-primary {
@@ -211,7 +218,6 @@
 }
 
 .hero-primary:hover {
-  transform: translateY(-1px);
   background: linear-gradient(100deg, #d4ffef 0%, #6ff2df 28%, #b3c0ff 68%, #d0c4ff 100%);
   box-shadow: 0 14px 34px rgba(94, 234, 212, .2);
   color: #05060a;
@@ -229,7 +235,6 @@
   border-color: rgba(255, 255, 255, .28);
   background: #111316;
   color: #fff;
-  transform: translateY(-1px);
   text-shadow: none;
 }
 
@@ -333,7 +338,7 @@
   background:
     radial-gradient(420px 180px at 18% 0%, rgba(94, 234, 212, .055), transparent 65%),
     linear-gradient(160deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .012) 52%, rgba(0, 0, 0, .18));
-  transition: transform .3s ease, border-color .3s ease, background .3s ease, box-shadow .3s ease;
+  transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
 }
 
 .feature-card::before {
@@ -349,7 +354,6 @@
 }
 
 .feature-card:hover {
-  transform: translateY(-5px);
   border-color: rgba(94, 234, 212, .24);
   background:
     radial-gradient(420px 200px at 18% 0%, rgba(94, 234, 212, .1), transparent 66%),
@@ -713,11 +717,10 @@
   border: 1px solid rgba(255, 255, 255, .075);
   border-radius: 20px;
   background: linear-gradient(155deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .008) 60%, rgba(0, 0, 0, .15));
-  transition: border-color .3s ease, transform .3s ease;
+  transition: border-color .2s ease;
 }
 
 .security-card:hover {
-  transform: translateY(-4px);
   border-color: rgba(94, 234, 212, .22);
 }
 
@@ -1005,6 +1008,18 @@
     font-size: clamp(2rem, 10.2vw, 5.4rem);
   }
 
+  .hero-line {
+    display: block;
+  }
+
+  .hero-line span + span {
+    margin-left: .18em;
+  }
+
+  .figure-hood {
+    z-index: 1;
+  }
+
   .hero-bottom {
     padding-bottom: 1.2rem;
   }
@@ -1048,9 +1063,10 @@
   }
 
   .hero-figure {
+    align-self: center;
     width: 100%;
     max-width: 440px;
-    margin-bottom: 18vh;
+    margin: 0;
     mask-image: linear-gradient(180deg, #000 84%, transparent 100%);
     -webkit-mask-image: linear-gradient(180deg, #000 84%, transparent 100%);
   }
@@ -1151,6 +1167,30 @@
   .foot-bottom {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+@media (max-width: 820px) {
+  .hero-figure {
+    position: absolute;
+    left: 50%;
+    top: auto;
+    bottom: auto;
+    width: auto;
+    margin: 0;
+    transform: translateX(-50%);
+  }
+
+  .figure-hood {
+    top: clamp(11rem, 26vh, 15rem);
+    width: min(82vw, 360px);
+    z-index: 1;
+  }
+
+  .figure-body {
+    bottom: clamp(6.5rem, 13vh, 9rem);
+    width: min(100%, 440px);
+    z-index: 1;
   }
 }
 
