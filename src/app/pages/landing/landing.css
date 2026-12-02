@@ -154,25 +154,10 @@
 
 .figure-body {
   z-index: 1;
-  mix-blend-mode: screen;
 }
 
 .figure-hood {
   z-index: 3;
-}
-
-.figure-hood::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 42%;
-  width: 11%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(215, 255, 247, .34) 0%, rgba(94, 234, 212, .18) 18%, rgba(94, 234, 212, .05) 38%, transparent 70%);
-  opacity: .75;
-  pointer-events: none;
 }
 
 .hero::after {
@@ -1031,22 +1016,14 @@
   .hero-figure {
     position: absolute;
     left: 50%;
-    width: auto;
+    top: 50%;
+    bottom: auto;
+    width: min(118%, 520px);
     margin: 0;
-    transform: translateX(-50%);
+    transform: translate(-50%, -50%);
     z-index: 1;
-    mask-image: linear-gradient(180deg, #000 84%, transparent 100%);
-    -webkit-mask-image: linear-gradient(180deg, #000 84%, transparent 100%);
-  }
-
-  .figure-hood {
-    top: clamp(11rem, 26vh, 15rem);
-    width: min(82vw, 360px);
-  }
-
-  .figure-body {
-    bottom: clamp(6.5rem, 13vh, 9rem);
-    width: min(100%, 440px);
+    mask-image: linear-gradient(180deg, #000 90%, transparent 100%);
+    -webkit-mask-image: linear-gradient(180deg, #000 90%, transparent 100%);
   }
 
   .hero-bottom {
