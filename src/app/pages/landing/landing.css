@@ -161,6 +161,20 @@
   z-index: 3;
 }
 
+.figure-hood::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 11%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(215, 255, 247, .34) 0%, rgba(94, 234, 212, .18) 18%, rgba(94, 234, 212, .05) 38%, transparent 70%);
+  opacity: .75;
+  pointer-events: none;
+}
+
 .hero::after {
   content: '';
   position: absolute;
