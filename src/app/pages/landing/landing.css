@@ -51,8 +51,17 @@
 
 .ribbon {
   fill: none;
-  stroke-width: 1.8;
+  stroke-width: 3.2;
+  stroke-linecap: round;
   vector-effect: non-scaling-stroke;
+}
+
+.ribbon-green {
+  filter: drop-shadow(0 0 5px rgba(94, 234, 212, .42));
+}
+
+.ribbon-white {
+  filter: drop-shadow(0 0 4px rgba(224, 242, 254, .3));
 }
 
 .ribbon-bottom { opacity: .22; }
@@ -101,7 +110,12 @@
 }
 
 .line-three {
-  word-spacing: 6vw;
+  word-spacing: 0;
+}
+
+.line-gap {
+  display: inline-block;
+  width: 8vw;
 }
 
 .hero-line span {
@@ -244,10 +258,10 @@
 }
 
 .hero-lede {
-  max-width: clamp(500px, 40vw, 700px);
+  max-width: clamp(430px, 36vw, 700px);
   margin: 2rem auto 0;
   color: #b8bfc9;
-  font-size: clamp(.86rem, 1vw, 1.1rem);
+  font-size: clamp(.95rem, 1vw, 1.1rem);
   line-height: 1.65;
   text-wrap: balance;
 }
