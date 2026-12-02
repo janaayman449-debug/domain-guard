@@ -77,7 +77,7 @@
   z-index: auto;
   text-align: center;
   font-family: var(--display);
-  font-size: clamp(2rem, 9.5vw, 8.8rem);
+  font-size: clamp(2rem, 9.5vw, 10rem);
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -.045em;
@@ -147,7 +147,7 @@
   grid-area: stack;
   align-self: end;
   justify-self: center;
-  width: clamp(310px, 61vw, 700px);
+  width: min(61vw, 1080px, 94vh);
   line-height: 0;
   pointer-events: none;
 }
@@ -204,11 +204,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 2.8rem;
-  padding: .78rem 1.4rem;
+  min-height: clamp(2.8rem, 3.4vw, 3.8rem);
+  padding: clamp(.78rem, .95vw, 1.05rem) clamp(1.4rem, 1.6vw, 1.9rem);
   border-radius: 999px;
   font-family: var(--font);
-  font-size: .8rem;
+  font-size: clamp(.8rem, 1.05vw, 1.15rem);
   line-height: 1;
   text-decoration: none;
   white-space: nowrap;
@@ -245,10 +245,10 @@
 }
 
 .hero-lede {
-  max-width: 500px;
+  max-width: clamp(500px, 40vw, 700px);
   margin: 2rem auto 0;
   color: #b8bfc9;
-  font-size: .86rem;
+  font-size: clamp(.86rem, 1vw, 1.1rem);
   line-height: 1.65;
   text-wrap: balance;
 }
