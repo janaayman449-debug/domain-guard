@@ -169,6 +169,11 @@ export interface ApiNotification {
     | 'ssl_expired'
     | 'ssl_invalid'
     | 'ssl_unreachable'
+    | 'intelligence_registered'
+    | 'intelligence_high_risk'
+    | 'intelligence_registration_change'
+    | 'intelligence_expiry'
+    | 'intelligence_tls_expiry'
     | 'system';
   title: string;
   message: string;
@@ -475,4 +480,154 @@ export interface ApiSslSummary {
     message: string;
   }>;
   message?: string;
+}
+
+export type IntelligenceScanStatus = 'queued' | 'running' | 'completed' | 'partial' | 'failed';
+export type IntelligenceRegistrationStatus =
+  | 'Registered'
+  | 'Unregistered'
+  | 'Unknown'
+  | 'Unsupported TLD'
+  | 'Rate Limited'
+  | 'Lookup Failed';
+export type IntelligenceRiskLevel = 'Low' | 'Medium' | 'High' | 'Unknown';
+export type IntelligenceSimilarityBand = 'High' | 'Medium' | 'Low';
+export type IntelligenceTechnique =
+  | 'substitution'
+  | 'omission'
+  | 'addition'
+  | 'transposition'
+  | 'homoglyph'
+  | 'tld-variation'
+  | 'keyword'
+  | 'hyphenation';
+
+export interface ApiIntelligenceOriginal {
+  domain: string;
+  registrationStatus: IntelligenceRegistrationStatus;
+  registrar: string;
+  creationDate: string | null;
+  expirationDate: string | null;
+  daysRemaining: number | null;
+  rdapStatus: string;
+  rdapCheckedAt: string | null;
+  rdapMessage: string;
+  tlsStatus: 'Valid' | 'Expiring Soon' | 'Expired' | 'Invalid' | 'Unreachable' | 'Unknown';
+  tlsExpirationDate: string | null;
+  tlsDaysRemaining: number | null;
+  tlsIssuer: string;
+  tlsCheckedAt: string | null;
+  tlsMessage: string;
+  tlsErrorCode: string;
+}
+
+export interface ApiIntelligenceScan {
+  id: string;
+  workspaceId: string;
+  userId: string;
+  domain: string;
+  status: IntelligenceScanStatus;
+  progress: {
+    total: number;
+    completed: number;
+    rdapCompleted: number;
+    tlsCompleted: number;
+  };
+  counts: {
+    candidates: number;
+    registered: number;
+    unregistered: number;
+    highRisk: number;
+    suspicious: number;
+    unknown: number;
+  };
+  original: ApiIntelligenceOriginal;
+  options: { maxCandidates: number; includeTls: boolean };
+  error: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  lastCheckedAt: string | null;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface ApiIntelligenceCandidate {
+  id: string;
+  workspaceId: string;
+  scanId: string;
+  domain: string;
+  unicodeDomain: string;
+  similarityScore: number;
+  similarityBand: IntelligenceSimilarityBand;
+  detectionReasons: string[];
+  techniques: IntelligenceTechnique[];
+  registrationStatus: IntelligenceRegistrationStatus;
+  registrar: string;
+  creationDate: string | null;
+  expirationDate: string | null;
+  daysRemaining: number | null;
+  rdap: {
+    status: IntelligenceRegistrationStatus;
+    errorCode: string;
+    message: string;
+    checkedAt: string | null;
+    httpStatus: number | null;
+    rdapUrl: string;
+    rdapStatuses: string[];
+  };
+  tls: {
+    status: 'Valid' | 'Expiring Soon' | 'Expired' | 'Invalid' | 'Unreachable' | 'Unknown';
+    expirationDate: string | null;
+    daysRemaining: number | null;
+    issuer: string;
+    checkedAt: string | null;
+    errorCode: string;
+    message: string;
+    authorized: boolean;
+    validFrom: string | null;
+  };
+  risk: {
+    level: IntelligenceRiskLevel;
+    score: number;
+    reasons: string[];
+    evidence: string[];
+    classification:
+      | 'Potential Lookalike'
+      | 'Suspicious'
+      | 'Registered'
+      | 'Unregistered'
+      | 'Unknown'
+      | 'No Evidence of Malicious Activity';
+  };
+  lastCheckedAt: string | null;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface ApiIntelligenceScanResult {
+  scan: ApiIntelligenceScan;
+  duplicate: boolean;
+}
+
+export interface ApiPublicDomainLookup {
+  domain: string;
+  unicodeDomain: string;
+  registrationStatus: IntelligenceRegistrationStatus;
+  verificationStatus: string;
+  verified: boolean;
+  registrar: string;
+  creationDate: string | null;
+  expirationDate: string | null;
+  daysRemaining: number | null;
+  domainStatuses: string[];
+  rdapStatus: string;
+  rdapMessage: string;
+  checkedAt: string | null;
+  rdapUrl: string;
+  source: 'RDAP';
+}
+
+export interface ApiPublicScanResponse {
+  scan: ApiIntelligenceScan;
+  candidates: ApiIntelligenceCandidate[];
 }

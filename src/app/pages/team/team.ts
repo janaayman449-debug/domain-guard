@@ -41,7 +41,7 @@ export class TeamPageComponent {
     try {
       if(this.editingId()) {
         await this.data.updateTeamMember(this.editingId()!, { name: this.form.name, role: this.form.role, status: this.form.status });
-        this.toast.success('Member updated','Team member changes were saved to MongoDB.');
+        this.toast.success('Member updated','Team member changes were saved to your workspace.');
       } else {
         await this.data.addTeamMember({ name: this.form.name, email: this.form.email, password: this.form.password, role: this.form.role, status: this.form.status });
         this.toast.success('Member added','Share the temporary password securely. The member must change it after signing in.');

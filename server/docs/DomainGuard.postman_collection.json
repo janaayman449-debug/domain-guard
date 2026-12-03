@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "da6f6a6a-8e2b-4ed5-a7b0-domaguard2026",
     "name": "DomainGuard API",
-    "description": "DomainGuard production API collection. Start with Health, then Auth > Login Owner. Login scripts update collection variables. Admin requests use the Super Admin login token. Run Create Client before Create Domain.",
+    "description": "DomainGuard production API collection. Start with Health, then Auth > Login Owner. Login scripts update collection variables. Admin requests use the Super Admin login token. Run Create Client before Create Domain. Domain Intelligence requests queue asynchronous scans and poll the returned scan id.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -61,6 +61,14 @@
     {
       "key": "domainName",
       "value": "postman-example.com"
+    },
+    {
+      "key": "scanId",
+      "value": ""
+    },
+    {
+      "key": "candidateId",
+      "value": ""
     }
   ],
   "auth": {
@@ -850,6 +858,154 @@
                 "monitoring",
                 "check",
                 "{{domainId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Domain Intelligence",
+      "item": [
+        {
+          "name": "Start Scan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"domain\": \"example.com\",\n  \"maxCandidates\": 30,\n  \"includeTls\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/intelligence/scan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "intelligence",
+                "scan"
+              ]
+            },
+            "description": "Queues an asynchronous lookalike scan. Poll Get Scan with the returned scan.id. A duplicate running scan returns 200 with duplicate=true."
+          }
+        },
+        {
+          "name": "List Scans",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/intelligence/scans?page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "intelligence",
+                "scans"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Scan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/intelligence/scans/{{scanId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "intelligence",
+                "scans",
+                "{{scanId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Candidates",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/intelligence/scans/{{scanId}}/candidates?page=1&limit=25",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "intelligence",
+                "scans",
+                "{{scanId}}",
+                "candidates"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "25"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Candidate",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/intelligence/candidates/{{candidateId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "intelligence",
+                "candidates",
+                "{{candidateId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Rescan",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/intelligence/scans/{{scanId}}/rescan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "intelligence",
+                "scans",
+                "{{scanId}}",
+                "rescan"
               ]
             }
           }
@@ -1773,6 +1929,73 @@
               "path": [
                 "admin",
                 "audit-logs?page=1&limit=25"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Intelligence Scans (all workspaces)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/intelligence/scans?page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "intelligence",
+                "scans"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Intelligence Scan by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/intelligence/scans/{{scanId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "intelligence",
+                "scans",
+                "{{scanId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superToken}}",
+                  "type": "string"
+                }
               ]
             }
           }

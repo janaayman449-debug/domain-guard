@@ -51,6 +51,9 @@ module.exports = Object.freeze({
     authMax: number(process.env.AUTH_RATE_LIMIT_MAX, 20),
     monitoringMax: number(process.env.MONITORING_RATE_LIMIT_MAX, 60),
     deliveryMax: number(process.env.DELIVERY_RATE_LIMIT_MAX, 10),
+    intelligenceMax: number(process.env.INTELLIGENCE_RATE_LIMIT_MAX, 20),
+    publicLookupMax: number(process.env.PUBLIC_LOOKUP_RATE_LIMIT_MAX, 40),
+    publicScanMax: number(process.env.PUBLIC_SCAN_RATE_LIMIT_MAX, 8),
   },
   rdap: {
     bootstrapUrl: process.env.RDAP_BOOTSTRAP_URL || 'https://data.iana.org/rdap/dns.json',
@@ -76,6 +79,79 @@ module.exports = Object.freeze({
     timeoutMs: Math.min(Math.max(number(process.env.SSL_TIMEOUT_MS, 10000), 1000), 60000),
     minimumAgeHours: Math.min(Math.max(number(process.env.SSL_MINIMUM_AGE_HOURS, 12), 1), 168),
     runOnStartup: bool(process.env.SSL_RUN_ON_STARTUP, false),
+  },
+  intelligence: {
+    maxCandidates: Math.min(Math.max(number(process.env.INTELLIGENCE_MAX_CANDIDATES, 30), 1), 100),
+    hardCandidateLimit: Math.min(
+      Math.max(number(process.env.INTELLIGENCE_HARD_CANDIDATE_LIMIT, 60), 1),
+      150,
+    ),
+    concurrency: Math.min(Math.max(number(process.env.INTELLIGENCE_CONCURRENCY, 4), 1), 10),
+    tlsConcurrency: Math.min(Math.max(number(process.env.INTELLIGENCE_TLS_CONCURRENCY, 3), 1), 8),
+    cacheTtlMs: Math.min(
+      Math.max(number(process.env.INTELLIGENCE_CACHE_TTL_MS, 15 * 60 * 1000), 1000),
+      24 * 60 * 60 * 1000,
+    ),
+    rdapTimeoutMs: Math.min(
+      Math.max(number(process.env.INTELLIGENCE_RDAP_TIMEOUT_MS, 10000), 1000),
+      60000,
+    ),
+    tlsTimeoutMs: Math.min(
+      Math.max(number(process.env.INTELLIGENCE_TLS_TIMEOUT_MS, 8000), 1000),
+      60000,
+    ),
+    tlsEnabled: bool(process.env.INTELLIGENCE_TLS_ENABLED, true),
+    scanStaleMs: Math.min(
+      Math.max(number(process.env.INTELLIGENCE_SCAN_STALE_MS, 15 * 60 * 1000), 60000),
+      60 * 60 * 1000,
+    ),
+    tlds: String(
+      process.env.INTELLIGENCE_TLDS ||
+        'net,org,co,info,biz,xyz,online,site,top,club,app,dev,io,ai',
+    )
+      .split(',')
+      .map((value) => value.trim().toLowerCase().replace(/^\./, ''))
+      .filter(Boolean),
+    keywords: String(
+      process.env.INTELLIGENCE_KEYWORDS ||
+        'login,secure,account,support,verification,verify,signin,portal,wallet,update',
+    )
+      .split(',')
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean),
+  },
+  // Anonymous tools on the public landing page. Jobs live in memory only, use
+  // a random id, expire quickly and are never written to a workspace.
+  publicIntelligence: {
+    maxCandidates: Math.min(
+      Math.max(number(process.env.PUBLIC_INTELLIGENCE_MAX_CANDIDATES, 12), 1),
+      20,
+    ),
+    concurrency: Math.min(Math.max(number(process.env.PUBLIC_INTELLIGENCE_CONCURRENCY, 4), 1), 6),
+    tlsConcurrency: Math.min(
+      Math.max(number(process.env.PUBLIC_INTELLIGENCE_TLS_CONCURRENCY, 3), 1),
+      4,
+    ),
+    tlsCheckLimit: Math.min(
+      Math.max(number(process.env.PUBLIC_INTELLIGENCE_TLS_CHECK_LIMIT, 6), 0),
+      12,
+    ),
+    rdapTimeoutMs: Math.min(
+      Math.max(number(process.env.PUBLIC_INTELLIGENCE_RDAP_TIMEOUT_MS, 7000), 1000),
+      15000,
+    ),
+    tlsTimeoutMs: Math.min(
+      Math.max(number(process.env.PUBLIC_INTELLIGENCE_TLS_TIMEOUT_MS, 6000), 1000),
+      15000,
+    ),
+    jobTtlMs: Math.min(
+      Math.max(number(process.env.PUBLIC_INTELLIGENCE_JOB_TTL_MS, 15 * 60 * 1000), 60 * 1000),
+      60 * 60 * 1000,
+    ),
+    maxActiveJobs: Math.min(
+      Math.max(number(process.env.PUBLIC_INTELLIGENCE_MAX_ACTIVE_JOBS, 25), 1),
+      100,
+    ),
   },
   whatsapp: {
     enabled: bool(process.env.WHATSAPP_ENABLED, true),

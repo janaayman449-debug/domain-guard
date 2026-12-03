@@ -31,6 +31,7 @@ export const routes: Routes = [
     children: [
       { path: '', loadComponent: () => import('./pages/overview/overview').then(m => m.OverviewPageComponent) },
       { path: 'clients', loadComponent: () => import('./pages/clients/clients').then(m => m.ClientsPageComponent) },
+      { path: 'intelligence', loadComponent: () => import('./pages/intelligence/intelligence').then(m => m.IntelligencePageComponent) },
       { path: 'domains', loadComponent: () => import('./pages/domains/domains').then(m => m.DomainsPageComponent) },
       { path: 'domains/:id', loadComponent: () => import('./pages/domain-detail/domain-detail').then(m => m.DomainDetailPageComponent) },
       { path: 'monitoring', loadComponent: () => import('./pages/monitoring/monitoring').then(m => m.MonitoringPageComponent) },
@@ -50,6 +51,8 @@ export const routes: Routes = [
       { path: '', loadComponent: () => import('./pages/admin-overview/admin-overview').then(m => m.AdminOverviewPageComponent) },
       { path: 'agencies', loadComponent: () => import('./pages/admin-agencies/admin-agencies').then(m => m.AdminAgenciesPageComponent) },
       { path: 'users', loadComponent: () => import('./pages/admin-users/admin-users').then(m => m.AdminUsersPageComponent) },
+      { path: 'intelligence', loadComponent: () => import('./pages/admin-intelligence/admin-intelligence').then(m => m.AdminIntelligencePageComponent) },
+      { path: 'intelligence/:id', loadComponent: () => import('./pages/admin-intelligence-report/admin-intelligence-report').then(m => m.AdminIntelligenceReportPageComponent) },
       { path: 'system-monitoring', loadComponent: () => import('./pages/admin-system-monitoring/admin-system-monitoring').then(m => m.AdminSystemMonitoringPageComponent) },
       { path: 'reports', loadComponent: () => import('./pages/admin-reports/admin-reports').then(m => m.AdminReportsPageComponent) },
       { path: 'audit-log', loadComponent: () => import('./pages/audit-log/audit-log').then(m => m.AuditLogPageComponent) },

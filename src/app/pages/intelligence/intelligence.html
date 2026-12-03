@@ -1,0 +1,367 @@
+<div class="intel-page">
+  <header class="dg-page-header intel-head">
+    <div>
+      <span class="dg-eyebrow">Domain intelligence</span>
+      <h1 class="dg-page-title">Lookalike Domain Radar</h1>
+      <p class="dg-page-sub">Scan a domain for typo, homoglyph, keyword, and TLD variants. Every candidate is verified with live RDAP and, where possible, a real TLS handshake.</p>
+    </div>
+    <div class="head-actions">
+      <a class="dg-btn ghost" routerLink="/app/domains">Domain Registry</a>
+    </div>
+  </header>
+
+  <section class="intel-hero card">
+    <div class="intel-hero-copy">
+      <span class="mono intel-kicker">SIGNAL SWEEP</span>
+      <h2 class="display">What is impersonating your brand?</h2>
+      <p>Candidate generation is bounded and deterministic. Similarity, registration, and a valid certificate are evidence, not a maliciousness verdict. Failed lookups are never reported as unregistered.</p>
+      <p class="intel-provenance">Candidates: algorithmic generation · Registration: RDAP · Certificates: live TLS handshake · External threat-intelligence feeds: not configured.</p>
+    </div>
+    <div class="intel-hero-form">
+      <dg-intelligence-search [busy]="busy()" (scan)="startScan($event)"></dg-intelligence-search>
+      <label class="intel-toggle">
+        <input
+          type="checkbox"
+          [ngModel]="includeTls()"
+          (ngModelChange)="includeTls.set($event)"
+          [disabled]="busy()"
+        />
+        <span>TLS certificate analysis</span>
+        <small>Runs a real TLS handshake for the scanned domain and registered candidates.</small>
+      </label>
+    </div>
+  </section>
+
+  @if (error()) {
+    <div class="intel-alert" role="alert">
+      <strong>Request failed</strong>
+      <span>{{ error() }}</span>
+      <button class="intel-alert-close" type="button" (click)="error.set('')" aria-label="Dismiss">×</button>
+    </div>
+  }
+
+  @if (scan(); as s) {
+    <section class="scan-summary card">
+      <div class="scan-summary-head">
+        <div>
+          <span class="dg-eyebrow">ACTIVE REPORT</span>
+          <h2 class="display">{{ s.domain }}</h2>
+          <p class="scan-sub">Started {{ fmtDT(s.createdAt) }} · {{ duration(s) }} elapsed</p>
+        </div>
+        <div class="scan-actions">
+          <span [class]="'intel-status status-' + s.status">{{ scanStatusLabel(s.status) }}</span>
+          <button class="dg-btn ghost sm" type="button" (click)="rescan()" [disabled]="busy() || isRunning()">Re-scan</button>
+        </div>
+      </div>
+
+      <div class="scan-progress">
+        <div class="scan-progress-meta">
+          <span>{{ s.progress.completed }} / {{ s.progress.total }} work items</span>
+          <span>{{ progressPct() }}%</span>
+        </div>
+        <div class="progress-track" role="progressbar" [attr.aria-valuenow]="progressPct()" aria-valuemin="0" aria-valuemax="100">
+          <span [style.width.%]="progressPct()" [class.is-running]="isRunning()"></span>
+        </div>
+        <div class="scan-progress-detail mono">
+          RDAP {{ s.progress.rdapCompleted }} · TLS {{ s.progress.tlsCompleted }}
+          @if (isRunning()) { · polling live progress }
+        </div>
+      </div>
+
+      @if (s.error) {
+        <div class="intel-inline-error">{{ s.error }}</div>
+      }
+
+      <div class="scan-counts">
+        <div class="scan-count"><span>Candidates</span><strong>{{ s.counts.candidates }}</strong></div>
+        <div class="scan-count"><span>Registered</span><strong>{{ s.counts.registered }}</strong></div>
+        <div class="scan-count"><span>High risk</span><strong class="danger-text">{{ s.counts.highRisk }}</strong></div>
+        <div class="scan-count"><span>Suspicious</span><strong>{{ s.counts.suspicious }}</strong></div>
+        <div class="scan-count"><span>Unknown</span><strong>{{ s.counts.unknown }}</strong></div>
+      </div>
+    </section>
+
+    <section class="original-card card">
+      <div class="card-head">
+        <div>
+          <span class="dg-eyebrow">ORIGINAL DOMAIN</span>
+          <h2 class="display">{{ s.original.domain || s.domain }}</h2>
+        </div>
+        <span [class]="regClass(s.original.registrationStatus)">{{ s.original.registrationStatus }}</span>
+      </div>
+      <div class="original-grid">
+        <div class="fact">
+          <span>Registrar</span>
+          <strong>{{ s.original.registrar || 'Not provided by RDAP' }}</strong>
+        </div>
+        <div class="fact">
+          <span>Registered on</span>
+          <strong>{{ fmt(s.original.creationDate) }}</strong>
+          <small>Source: RDAP registration event</small>
+        </div>
+        <div class="fact">
+          <span>RDAP expiration</span>
+          <strong>{{ fmt(s.original.expirationDate) }}</strong>
+          @if (s.original.daysRemaining !== null) { <small>{{ s.original.daysRemaining }} day(s) remaining</small> }
+        </div>
+        <div class="fact">
+          <span>RDAP status</span>
+          <strong>{{ s.original.rdapStatus || 'Lookup not completed' }}</strong>
+          <small>{{ s.original.rdapMessage || 'No RDAP message.' }}</small>
+        </div>
+        <div class="fact">
+          <span>TLS status</span>
+          <strong><span [class]="tlsClass(s.original.tlsStatus)">{{ s.original.tlsStatus }}</span></strong>
+          <small>{{ fmt(s.original.tlsExpirationDate) }}{{ s.original.tlsIssuer ? ' · ' + s.original.tlsIssuer : '' }}</small>
+        </div>
+        <div class="fact">
+          <span>RDAP checked</span>
+          <strong>{{ fmtDT(s.original.rdapCheckedAt) }}</strong>
+        </div>
+        <div class="fact">
+          <span>TLS checked</span>
+          <strong>{{ fmtDT(s.original.tlsCheckedAt) }}</strong>
+          @if (s.original.tlsMessage) { <small>{{ s.original.tlsMessage }}</small> }
+        </div>
+      </div>
+    </section>
+
+    @if (comparison(); as c) {
+      <section class="compare-card card">
+        <div class="compare-head">
+          <div>
+            <span class="dg-eyebrow">PREVIOUS SCAN</span>
+            <h3 class="display">Change since {{ fmtDT(c.previous.createdAt) }}</h3>
+          </div>
+          <span class="mono compare-note">Same domain · earlier completed scan</span>
+        </div>
+        <div class="compare-grid">
+          <div><span>Candidates</span><strong>{{ delta(c.candidates) }}</strong></div>
+          <div><span>Registered</span><strong>{{ delta(c.registered) }}</strong></div>
+          <div><span>High risk</span><strong>{{ delta(c.highRisk) }}</strong></div>
+          <div><span>Previous status</span><strong>{{ scanStatusLabel(c.previous.status) }}</strong></div>
+        </div>
+      </section>
+    }
+
+    <section class="results-card card">
+      <div class="card-head results-head">
+        <div>
+          <span class="dg-eyebrow">CANDIDATE REPORT</span>
+          <h2 class="display">Structured evidence</h2>
+          <p class="card-sub">Filters and pagination apply to the persisted scan results. Open a candidate for its full RDAP, TLS, and risk record.</p>
+        </div>
+        <div class="results-actions">
+          <button class="dg-btn ghost sm" type="button" (click)="loadCandidates()" [disabled]="candidatesLoading() || isRunning()">Refresh</button>
+          <button class="dg-btn ghost sm" type="button" (click)="exportCandidates()" [disabled]="!candidates().length">Export CSV</button>
+        </div>
+      </div>
+
+      <div class="intel-filters">
+        <div class="filter-buttons" role="group" aria-label="Candidate filters">
+          <button type="button" class="filter-btn" [class.active]="filter() === 'all'" (click)="setFilter('all')">All</button>
+          <button type="button" class="filter-btn" [class.active]="filter() === 'registered'" (click)="setFilter('registered')">Registered</button>
+          <button type="button" class="filter-btn" [class.active]="filter() === 'unregistered'" (click)="setFilter('unregistered')">Unregistered</button>
+          <button type="button" class="filter-btn" [class.active]="filter() === 'high-similarity'" (click)="setFilter('high-similarity')">High similarity</button>
+          <button type="button" class="filter-btn" [class.active]="filter() === 'high-risk'" (click)="setFilter('high-risk')">High risk</button>
+          <button type="button" class="filter-btn" [class.active]="filter() === 'suspicious'" (click)="setFilter('suspicious')">Suspicious</button>
+        </div>
+        <div class="filter-search">
+          <input
+            class="dg-input"
+            type="search"
+            placeholder="Search candidate or reason"
+            [ngModel]="q()"
+            (ngModelChange)="q.set($event)"
+            (keyup.enter)="applySearch()"
+            aria-label="Search candidates"
+          />
+          <button class="dg-btn ghost sm" type="button" (click)="applySearch()">Search</button>
+        </div>
+      </div>
+
+      @if (candidatesLoading()) {
+        <div class="intel-loading">
+          <span class="intel-spinner" aria-hidden="true"></span>
+          Loading candidate evidence…
+        </div>
+      } @else if (!candidates().length) {
+        <div class="intel-empty">
+          <span class="intel-empty-icon">◎</span>
+          <h3>No candidates in this view</h3>
+          <p>Try another filter or start a new scan. A completed scan with no candidates still means no generated lookalike was found within the configured cap.</p>
+        </div>
+      } @else {
+        <div class="table-scroll">
+          <table class="intel-table">
+            <thead>
+              <tr>
+                <th>Candidate</th>
+                <th>Similarity</th>
+                <th>Detection</th>
+                <th>Registration</th>
+                <th>Expiration</th>
+                <th>TLS</th>
+                <th>Risk</th>
+                <th>Checked</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of candidates(); track c.id) {
+                <tr>
+                  <td>
+                    <div class="candidate-name">{{ c.unicodeDomain || c.domain }}</div>
+                    @if (c.unicodeDomain && c.unicodeDomain !== c.domain) {
+                      <div class="candidate-puny mono">{{ c.domain }}</div>
+                    }
+                    <div class="tech-list">
+                      @for (t of c.techniques; track t) { <span class="tech">{{ t }}</span> }
+                    </div>
+                  </td>
+                  <td>
+                    <div class="sim-wrap">
+                      <div class="sim-bar"><span [style.width.%]="c.similarityScore"></span></div>
+                      <span class="mono">{{ c.similarityScore }}%</span>
+                    </div>
+                    <small class="sim-band">{{ c.similarityBand }}</small>
+                  </td>
+                  <td class="reason-cell">{{ reasonSummary(c) }}</td>
+                  <td>
+                    <span [class]="regClass(c.registrationStatus)">{{ c.registrationStatus }}</span>
+                    @if (c.registrar) { <div class="cell-sub">{{ c.registrar }}</div> }
+                  </td>
+                  <td>
+                    <div>{{ fmt(c.expirationDate) }}</div>
+                    @if (c.daysRemaining !== null) { <small class="cell-sub">{{ c.daysRemaining }} day(s)</small> }
+                  </td>
+                  <td>
+                    <span [class]="tlsClass(c.tls.status)">{{ c.tls.status }}</span>
+                    @if (c.tls.expirationDate) { <div class="cell-sub">{{ fmt(c.tls.expirationDate) }}</div> }
+                  </td>
+                  <td>
+                    <span [class]="riskClass(c.risk.level)">{{ c.risk.level }}</span>
+                    <div class="cell-sub">{{ c.risk.score }}/100 · {{ c.risk.classification }}</div>
+                  </td>
+                  <td class="cell-sub">{{ fmtDT(c.lastCheckedAt) }}</td>
+                  <td class="row-action">
+                    <button class="dg-btn ghost sm" type="button" (click)="viewCandidate(c)">Report</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (candidateMeta(); as meta) {
+          <div class="intel-pagination">
+            <span class="mono">{{ meta.total }} candidate(s) · page {{ meta.page }} of {{ meta.pages }}</span>
+            <div>
+              <button class="dg-btn ghost sm" type="button" (click)="previousPage()" [disabled]="!meta.hasPreviousPage">Previous</button>
+              <button class="dg-btn ghost sm" type="button" (click)="nextPage()" [disabled]="!meta.hasNextPage">Next</button>
+            </div>
+          </div>
+        }
+      }
+    </section>
+  } @else {
+    <section class="intel-empty-card card">
+      <div class="intel-empty-art" aria-hidden="true">
+        <span class="radar-ring r1"></span>
+        <span class="radar-ring r2"></span>
+        <span class="radar-ring r3"></span>
+        <span class="radar-dot"></span>
+      </div>
+      <div>
+        <span class="dg-eyebrow">NO ACTIVE SCAN</span>
+        <h2 class="display">Start with the domain that matters.</h2>
+        <p>Enter your primary domain above. DomainGuard will generate a bounded set of lookalike candidates, then verify registration with RDAP and certificates with TLS. Results are saved to scan history for comparison.</p>
+        <p class="intel-empty-note">This is not a blocklist and does not claim a candidate is malicious. It surfaces evidence for review.</p>
+      </div>
+    </section>
+  }
+
+  <section class="history-card card">
+    <div class="card-head">
+      <div>
+        <span class="dg-eyebrow">SCAN HISTORY</span>
+        <h2 class="display">Recent intelligence runs</h2>
+      </div>
+      <button class="dg-btn ghost sm" type="button" (click)="loadHistory()" [disabled]="historyLoading()">Refresh</button>
+    </div>
+    @if (historyLoading()) {
+      <div class="intel-loading"><span class="intel-spinner"></span> Loading scan history…</div>
+    } @else if (!history().length) {
+      <div class="history-empty">No scans yet. Your first scan will appear here.</div>
+    } @else {
+      <div class="history-list">
+        @for (item of history(); track item.id) {
+          <button class="history-item" type="button" (click)="openScan(item)" [class.current]="scan()?.id === item.id">
+            <span class="history-domain">
+              <strong>{{ item.domain }}</strong>
+              <small>{{ fmtDT(item.createdAt) }}</small>
+            </span>
+            <span [class]="'intel-status status-' + item.status">{{ scanStatusLabel(item.status) }}</span>
+            <span class="history-counts mono">{{ item.counts.candidates }} candidates · {{ item.counts.registered }} registered · {{ item.counts.highRisk }} high risk</span>
+            <span class="history-open">Open →</span>
+          </button>
+        }
+      </div>
+    }
+  </section>
+</div>
+
+@if (selected(); as c) {
+  <div class="intel-modal-backdrop" (click)="closeCandidate()">
+    <div class="intel-modal" role="dialog" aria-modal="true" aria-labelledby="candidate-report-title" (click)="$event.stopPropagation()">
+      <div class="intel-modal-head">
+        <div>
+          <span class="dg-eyebrow">CANDIDATE REPORT</span>
+          <h2 id="candidate-report-title" class="display">{{ c.unicodeDomain || c.domain }}</h2>
+          @if (c.unicodeDomain && c.unicodeDomain !== c.domain) { <div class="candidate-puny mono">{{ c.domain }}</div> }
+        </div>
+        <button class="intel-modal-close" type="button" (click)="closeCandidate()" aria-label="Close report">×</button>
+      </div>
+
+      <div class="modal-risk-row">
+        <span [class]="riskClass(c.risk.level)">{{ c.risk.level }} risk</span>
+        <span class="mono">{{ c.risk.score }}/100</span>
+        <span [class]="regClass(c.registrationStatus)">{{ c.registrationStatus }}</span>
+        <span class="mono">{{ c.similarityScore }}% similar · {{ c.similarityBand }}</span>
+      </div>
+
+      <div class="modal-grid">
+        <div class="fact"><span>Registrar</span><strong>{{ c.registrar || 'Not provided by RDAP' }}</strong></div>
+        <div class="fact"><span>Registered on</span><strong>{{ fmt(c.creationDate) }}</strong>@if (c.creationDate) { <small>RDAP registration event</small> }</div>
+        <div class="fact"><span>RDAP expiration</span><strong>{{ fmt(c.expirationDate) }}</strong>@if (c.daysRemaining !== null) { <small>{{ c.daysRemaining }} day(s)</small> }</div>
+        <div class="fact"><span>RDAP checked</span><strong>{{ fmtDT(c.rdap.checkedAt) }}</strong><small>{{ c.rdap.message }}</small></div>
+        <div class="fact"><span>TLS status</span><strong><span [class]="tlsClass(c.tls.status)">{{ c.tls.status }}</span></strong><small>{{ fmt(c.tls.expirationDate) }}{{ c.tls.issuer ? ' · ' + c.tls.issuer : '' }}</small></div>
+        <div class="fact"><span>TLS checked</span><strong>{{ fmtDT(c.tls.checkedAt) }}</strong><small>{{ c.tls.message }}</small></div>
+        <div class="fact"><span>Last checked</span><strong>{{ fmtDT(c.lastCheckedAt) }}</strong></div>
+      </div>
+
+      <div class="modal-section">
+        <h3 class="display">Detection reasons</h3>
+        <ul class="evidence-list">
+          @for (reason of c.detectionReasons; track reason) { <li>{{ reason }}</li> }
+        </ul>
+      </div>
+
+      <div class="modal-section">
+        <h3 class="display">Risk evidence</h3>
+        <ul class="evidence-list">
+          @for (reason of c.risk.reasons; track reason) { <li>{{ reason }}</li> }
+        </ul>
+      </div>
+
+      <div class="modal-section">
+        <h3 class="display">Technical evidence</h3>
+        <ul class="evidence-list evidence-muted">
+          @for (item of c.risk.evidence; track item) { <li>{{ item }}</li> }
+        </ul>
+      </div>
+
+      <p class="modal-note">This report is evidence for human review. Similarity, registration, and a valid TLS certificate do not by themselves prove malicious intent.</p>
+    </div>
+  </div>
+}

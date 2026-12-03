@@ -46,8 +46,11 @@ async function record(req, entry = {}) {
 async function listAuditLogs({ workspaceId = null, query = {} } = {}) {
   const { page, limit, skip } = pagination({ query }, { defaultLimit: 25, maxLimit: 200 });
   const filter = {};
-  if (workspaceId) filter.workspaceId = workspaceId;
-  if (query.workspaceId) {
+  if (workspaceId) {
+    // Tenant callers are locked to their own workspace; a workspaceId query
+    // parameter must never widen or redirect that scope.
+    filter.workspaceId = workspaceId;
+  } else if (query.workspaceId) {
     if (!mongoose.isValidObjectId(query.workspaceId)) {
       return { logs: [], meta: paginationMeta(0, page, limit) };
     }

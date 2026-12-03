@@ -1,9 +1,10 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { PublicToolsComponent } from '../../components/public-tools/public-tools';
 
 @Component({
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, PublicToolsComponent],
   templateUrl: './landing.html',
   styleUrl: './landing.css'
 })
@@ -27,7 +28,7 @@ export class LandingPageComponent {
       n: '03',
       icon: 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0',
       title: 'Early-warning alerts',
-      text: '30-day, 7-day, expired, and monitoring-failure notifications across email and WhatsApp.'
+      text: 'In-app alerts for 30-day, 7-day, expired, and monitoring failures, plus email and WhatsApp delivery when those channels are configured.'
     },
     {
       n: '04',
@@ -63,7 +64,7 @@ export class LandingPageComponent {
     {
       n: '03',
       title: 'Act before expiry',
-      text: 'Route alerts to the right people, move renewals through approval, and close the loop.'
+      text: 'Send alerts to your workspace team, move renewals through approval, and close the loop.'
     },
     {
       n: '04',
@@ -75,7 +76,7 @@ export class LandingPageComponent {
   statCards = [
     { value: 'RDAP', label: 'Authoritative source', text: 'Expiry dates from live registry checks, never guessed.' },
     { value: 'TLS', label: 'Handshake verified', text: 'Certificate trust and expiry surfaced in the same view.' },
-    { value: '30/7', label: 'Alert windows', text: 'Early warning before a renewal risk becomes downtime.' },
+    { value: '30d/7d', label: 'Alert windows', text: 'Early warning before a renewal risk becomes downtime.' },
     { value: 'RBAC', label: 'Workspace isolation', text: 'Tenant-scoped access enforced by the API on every request.' },
   ];
 

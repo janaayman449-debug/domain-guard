@@ -1,32 +1,32 @@
 <div class="dg-page">
-  <div class="dg-page-header"><div><h1 class="dg-page-title">System Health</h1><p class="dg-page-sub mono" style="font-size:.82rem">[ADMIN] Live platform service indicators, job state, and cross-workspace monitoring.</p></div>
+  <div class="dg-page-header"><div><span class="dg-eyebrow admin">Super admin</span><h1 class="dg-page-title">System Health</h1><p class="dg-page-sub">Live platform service indicators, job state, and cross-workspace monitoring.</p></div>
     <div class="dg-toolbar">
-      <button class="dg-btn" (click)="runNotifications()" [disabled]="busy()">{{ busy() ? 'RUNNING…' : 'RUN ALERT SWEEP' }}</button>
-      <button class="dg-btn" (click)="runSsl()" [disabled]="busy()">{{ busy() ? 'RUNNING…' : 'RUN PLATFORM TLS' }}</button>
-      <button class="dg-btn primary" (click)="runMonitoring()" [disabled]="busy()">{{ busy() ? 'RUNNING…' : 'RUN PLATFORM MONITORING' }}</button>
+      <button class="dg-btn" (click)="runNotifications()" [disabled]="busy()">{{ busy() ? 'Running…' : 'Run Alert Sweep' }}</button>
+      <button class="dg-btn" (click)="runSsl()" [disabled]="busy()">{{ busy() ? 'Running…' : 'Run Platform TLS' }}</button>
+      <button class="dg-btn primary" (click)="runMonitoring()" [disabled]="busy()">{{ busy() ? 'Running…' : 'Run Platform Monitoring' }}</button>
     </div>
   </div>
-  <div class="dg-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin-bottom:1rem">
+  <div class="dg-two-col">
     @for (s of services(); track s.name) {
-      <section class="dg-card cyber-panel" style="padding:1rem">
-        <div class="mono muted" style="font-size:.72rem;letter-spacing:.08em">{{ s.name }}</div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.4rem">
-          <strong class="display" style="font-size:.95rem;letter-spacing:.04em">{{ s.status }}</strong>
-          <span class="sys-online" style="font-size:.65rem">{{ s.label }}</span>
+      <section class="dg-card cyber-panel panel service-card">
+        <div class="service-kicker">{{ s.name }}</div>
+        <div class="service-head">
+          <strong class="service-status">{{ s.status }}</strong>
+          <span [class]="'dg-badge ' + tone(s.status)">{{ s.label }}</span>
         </div>
-        <div class="muted small" style="margin-top:.45rem">{{ s.detail }}</div>
-        <div class="mono" style="margin-top:.55rem;font-size:.68rem;color:var(--neon-2)">{{ s.footer }}</div>
+        <div class="service-detail">{{ s.detail }}</div>
+        <div class="service-foot">{{ s.footer }}</div>
       </section>
     }
   </div>
-  <div class="dg-grid" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:1rem">
-    <div class="dg-card" style="padding:.9rem"><div class="muted small mono">MONITORED DOMAINS</div><div class="display" style="font-size:1.5rem;color:var(--neon)">{{data.domains().length}}</div></div>
-    <div class="dg-card" style="padding:.9rem"><div class="muted small mono">HEALTHY</div><div class="display" style="font-size:1.5rem;color:var(--neon)">{{count('Healthy')}}</div></div>
-    <div class="dg-card" style="padding:.9rem"><div class="muted small mono">WARNINGS</div><div class="display" style="font-size:1.5rem;color:var(--warning)">{{count('Warning')}}</div></div>
-    <div class="dg-card" style="padding:.9rem"><div class="muted small mono">FAILURES / PENDING</div><div class="display" style="font-size:1.5rem;color:var(--danger)">{{count('Failed')+count('Pending')}}</div></div>
-    <div class="dg-card" style="padding:.9rem"><div class="muted small mono">TLS AT RISK</div><div class="display" style="font-size:1.5rem;color:var(--danger)">{{sslAtRisk()}}</div></div>
+  <div class="dg-stat-grid mt-lg">
+    <div class="dg-card dg-stat-tile"><div class="k">Monitored domains</div><div class="v tone-ok">{{data.domains().length}}</div></div>
+    <div class="dg-card dg-stat-tile"><div class="k">Healthy</div><div class="v tone-ok">{{count('Healthy')}}</div></div>
+    <div class="dg-card dg-stat-tile"><div class="k">Warnings</div><div class="v tone-warn">{{count('Warning')}}</div></div>
+    <div class="dg-card dg-stat-tile"><div class="k">Failures / pending</div><div class="v tone-danger">{{count('Failed')+count('Pending')}}</div></div>
+    <div class="dg-card dg-stat-tile"><div class="k">TLS at risk</div><div class="v tone-danger">{{sslAtRisk()}}</div></div>
   </div>
-  <div class="dg-card" style="padding:.8rem;margin-bottom:1rem"><input class="dg-input mono" style="max-width:360px" placeholder="Search domains or workspaces…" [ngModel]="q()" (ngModelChange)="q.set($event)" /></div>
+  <div class="dg-card dg-filter-card"><input class="dg-input mono" placeholder="Search domains or workspaces…" [ngModel]="q()" (ngModelChange)="q.set($event)" /></div>
   <div class="dg-table-wrap"><table class="dg-table" style="min-width:1120px"><thead><tr><th>Domain</th><th>Workspace</th><th>Monitoring</th><th>TLS</th><th>Status</th><th>Last Checked</th><th>Source</th></tr></thead><tbody>
     @for (d of filtered(); track d.id) {
       <tr><td class="mono">{{d.name}}</td><td>{{agency(d.agencyId)}}</td><td><dg-badge [value]="d.monitoringStatus" /></td><td><dg-badge [value]="d.sslStatus" /><div class="muted small mono">{{fmt(d.sslExpirationDate)}}</div></td><td><dg-badge [value]="d.domainStatus" /></td><td class="muted small mono">{{fmtDT(d.lastChecked)}}</td><td class="muted small">{{d.expirationSource}}</td></tr>

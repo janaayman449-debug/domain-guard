@@ -1,60 +1,231 @@
 <section class="hero" id="top">
-  <div class="hero-bg" aria-hidden="true">
-    <div class="hero-glow glow-a"></div>
-    <div class="hero-glow glow-b"></div>
-    <svg class="hero-ribbons" viewBox="0 0 1440 900" preserveAspectRatio="none">
-      <defs>
-        <linearGradient id="ribbon-green" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#5eead4" stop-opacity="0"/>
-          <stop offset=".28" stop-color="#5eead4" stop-opacity=".82"/>
-          <stop offset=".68" stop-color="#a7f3d0" stop-opacity=".4"/>
-          <stop offset="1" stop-color="#5eead4" stop-opacity="0"/>
-        </linearGradient>
-        <linearGradient id="ribbon-white" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#e0f2fe" stop-opacity="0"/>
-          <stop offset=".3" stop-color="#e0f2fe" stop-opacity=".68"/>
-          <stop offset=".7" stop-color="#7dd3fc" stop-opacity=".4"/>
-          <stop offset="1" stop-color="#c4b5fd" stop-opacity="0"/>
-        </linearGradient>
-        <linearGradient id="ribbon-purple" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#c4b5fd" stop-opacity="0"/>
-          <stop offset=".35" stop-color="#c4b5fd" stop-opacity=".68"/>
-          <stop offset=".72" stop-color="#a78bfa" stop-opacity=".36"/>
-          <stop offset="1" stop-color="#7dd3fc" stop-opacity="0"/>
-        </linearGradient>
-      </defs>
-      <path class="ribbon ribbon-green" d="M-40 260C60 140 150 310 250 220C330 150 380 70 470 130C530 170 520 240 600 230" stroke="url(#ribbon-green)" />
-      <path class="ribbon ribbon-white" d="M700 -40C760 80 690 180 780 260C870 340 960 300 1040 380C1100 440 1180 430 1260 350" stroke="url(#ribbon-white)" />
-      <path class="ribbon ribbon-purple" d="M1180 -20C1080 90 1120 200 1020 280C940 345 880 420 900 500" stroke="url(#ribbon-purple)" />
-      <path class="ribbon ribbon-bottom" d="M-80 760C244 608 440 824 714 674C976 530 1184 676 1520 566" stroke="url(#ribbon-white)" />
-    </svg>
-  </div>
+  <div class="hero-backdrop" aria-hidden="true"></div>
 
-  <div class="hero-stage">
-    <div class="hero-figure figure-body" aria-hidden="true">
-      <img src="/hero-guardian-body-ref.png" width="860" height="538" alt="" draggable="false" fetchpriority="high" decoding="async" />
-    </div>
-
-    <h1 class="hero-title">
-      <span class="hero-line line-one"><span class="t-mint">Protect</span>&nbsp;<span class="t-lav">your</span></span>
-      <span class="hero-line line-two"><span class="t-mint">DIGITAL</span>&nbsp;<span class="t-white">DOMAIN</span></span>
-      <span class="hero-line line-three"><span class="t-mint">Before</span>&nbsp;<span class="t-lav">expiry</span></span>
-    </h1>
-
-    <div class="hero-figure figure-hood" aria-hidden="true">
-      <img src="/hero-guardian-hood-ref.png" width="860" height="538" alt="" draggable="false" decoding="async" />
-    </div>
-
-    <div class="hero-bottom">
-      <div class="hero-cta-row">
-        <a class="hero-primary" routerLink="/auth/register">Free Domain Audit</a>
-        <a class="hero-secondary" routerLink="/" fragment="how">See How It Works</a>
-      </div>
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <span class="hero-pill"><span class="pulse-dot"></span> Cyber Threat Intelligence</span>
+      <h1 class="hero-title">
+        Your Domain Could Be<br class="title-break" />
+        Someone Else's <br class="mobile-break" /><em>Next Target.</em>
+      </h1>
       <p class="hero-lede">
-        Real-time visibility into every domain, certificate, and renewal window. Stop expiry risk
-        before it becomes downtime — your always-on domain defense command center.
+        An expired domain can create opportunities for attackers to exploit trusted identities.
+        Monitor expiration, investigate lookalike domains, and stay ahead of potential threats.
       </p>
+      <div class="hero-cta-row">
+        <a class="hero-primary" routerLink="/" fragment="tools">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          Explore Domain Tools
+          <span class="cta-arrow" aria-hidden="true">→</span>
+        </a>
+        <a class="hero-secondary" routerLink="/" fragment="features">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="M9 12l2 2 4-4" />
+          </svg>
+          Learn More
+        </a>
+      </div>
     </div>
+
+    <div class="hero-visual">
+      <div class="globe-stage" aria-hidden="true">
+        <svg class="globe" viewBox="0 0 600 600" role="presentation">
+          <defs>
+            <radialGradient id="globe-fill" cx="42%" cy="36%" r="72%">
+              <stop offset="0" stop-color="#1c1d26" />
+              <stop offset=".62" stop-color="#0d0e14" />
+              <stop offset="1" stop-color="#07080c" />
+            </radialGradient>
+            <radialGradient id="globe-edge" cx="50%" cy="50%" r="50%">
+              <stop offset=".62" stop-color="rgba(8,9,13,0)" />
+              <stop offset="1" stop-color="rgba(8,9,13,.9)" />
+            </radialGradient>
+            <pattern id="globe-dots" width="13" height="13" patternUnits="userSpaceOnUse">
+              <circle cx="1.6" cy="1.6" r="1" fill="rgba(214,219,231,.32)" />
+            </pattern>
+            <clipPath id="globe-clip"><circle cx="300" cy="300" r="228" /></clipPath>
+            <filter id="node-glow" x="-60%" y="-60%" width="220%" height="220%">
+              <feGaussianBlur stdDeviation="4" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          <circle cx="300" cy="300" r="228" fill="url(#globe-fill)" stroke="rgba(255,255,255,.16)" stroke-width="1" />
+          <g clip-path="url(#globe-clip)">
+            <rect x="72" y="72" width="456" height="456" fill="url(#globe-dots)" opacity=".62" />
+            <rect x="72" y="72" width="456" height="456" fill="url(#globe-edge)" />
+            <g fill="none" stroke="rgba(255,255,255,.075)" stroke-width="1">
+              <ellipse cx="300" cy="300" rx="228" ry="70" />
+              <ellipse cx="300" cy="300" rx="228" ry="140" />
+              <ellipse cx="300" cy="300" rx="228" ry="200" />
+              <ellipse cx="300" cy="300" rx="70" ry="228" />
+              <ellipse cx="300" cy="300" rx="140" ry="228" />
+              <ellipse cx="300" cy="300" rx="200" ry="228" />
+            </g>
+            <g fill="none" stroke="rgba(255,53,77,.42)" stroke-width="1.3" stroke-linecap="round">
+              <path d="M104 246 C 196 150, 418 148, 508 258" />
+              <path d="M138 402 C 232 472, 402 462, 478 378" />
+              <path d="M188 178 C 268 244, 342 344, 398 442" stroke="rgba(255,53,77,.26)" />
+            </g>
+            <g filter="url(#node-glow)">
+              <g fill="#FF354D">
+                <circle cx="205" cy="232" r="3.6" />
+                <circle cx="268" cy="176" r="3.2" />
+                <circle cx="356" cy="196" r="3.8" />
+                <circle cx="424" cy="262" r="3.2" />
+                <circle cx="176" cy="318" r="3.4" />
+                <circle cx="300" cy="300" r="4.2" />
+                <circle cx="412" cy="344" r="3.4" />
+                <circle cx="238" cy="398" r="3.2" />
+                <circle cx="342" cy="408" r="3.6" />
+                <circle cx="466" cy="236" r="2.8" />
+              </g>
+            </g>
+            <g fill="rgba(255,53,77,.18)">
+              <circle cx="205" cy="232" r="10" />
+              <circle cx="356" cy="196" r="11" />
+              <circle cx="300" cy="300" r="13" />
+              <circle cx="412" cy="344" r="10" />
+              <circle cx="238" cy="398" r="9" />
+            </g>
+          </g>
+        </svg>
+
+        <div class="monitor-deck">
+          <span class="monitor"><i></i><i></i><i></i><i></i></span>
+          <span class="monitor monitor-main"><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="monitor"><i></i><i></i><i></i><i></i></span>
+        </div>
+      </div>
+
+      <figure class="hero-figure">
+        <img src="/hero-analyst-ref.png" width="1100" height="733" alt="" draggable="false" fetchpriority="high" decoding="async" />
+      </figure>
+
+      <div class="alert-chip chip-lookalike">
+        <span class="chip-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+        </span>
+        <span class="chip-copy"><strong>Lookalike domains</strong><small>Detected</small></span>
+      </div>
+
+      <div class="alert-chip chip-expiry">
+        <span class="chip-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3 22 20H2L12 3Z" />
+            <path d="M12 9v5M12 17h.01" />
+          </svg>
+        </span>
+        <span class="chip-copy"><strong>Domain expiration</strong><small>In 30 days</small></span>
+      </div>
+
+      <div class="alert-chip chip-ssl">
+        <span class="chip-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="10" width="14" height="10" rx="2" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+          </svg>
+        </span>
+        <span class="chip-copy"><strong>SSL issue</strong><small>Found</small></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="toolteasers" id="tools" aria-label="Public domain tools">
+  <div class="container toolteaser-grid">
+    <a class="toolteaser" routerLink="/" fragment="live-tools">
+      <span class="tt-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8" />
+          <path d="M3 11h16M11 3c2.6 2.2 4 4.9 4 8s-1.4 5.8-4 8c-2.6-2.2-4-4.9-4-8s1.4-5.8 4-8Z" />
+          <path d="m20 20-3.2-3.2" />
+        </svg>
+      </span>
+      <span class="tt-copy">
+        <strong>Domain Search</strong>
+        <span>Check real domain registration data using RDAP.</span>
+      </span>
+      <span class="tt-arrow" aria-hidden="true">→</span>
+    </a>
+
+    <a class="toolteaser" routerLink="/" fragment="live-tools">
+      <span class="tt-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2.8 19 6v5.4c0 4.4-2.9 7.2-7 8.2-4.1-1-7-3.8-7-8.2V6l7-3.2Z" />
+          <circle cx="10.6" cy="10.4" r="3" />
+          <path d="m13 12.8 2.2 2.2" />
+        </svg>
+      </span>
+      <span class="tt-copy">
+        <strong>Lookalike Scanner</strong>
+        <span>Discover suspicious lookalike domains and investigate their risk.</span>
+      </span>
+      <span class="tt-arrow" aria-hidden="true">→</span>
+    </a>
+  </div>
+</section>
+
+<section class="protect-band" aria-label="What DomainGuard protects">
+  <div class="container protect-inner">
+    <strong class="protect-title">What DomainGuard<br />Protects</strong>
+    <div class="protect-item">
+      <span class="protect-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="17" rx="2" />
+          <path d="M8 2v4M16 2v4M3 9h18M8 14h2M14 14h2M8 18h2M14 18h2" />
+        </svg>
+      </span>
+      <span>Domain<br />Monitoring</span>
+    </div>
+    <div class="protect-item">
+      <span class="protect-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <path d="M9 12l2 2 4-4" />
+        </svg>
+      </span>
+      <span>SSL/TLS<br />Monitoring</span>
+    </div>
+    <div class="protect-item">
+      <span class="protect-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+      </span>
+      <span>Security<br />Alerts</span>
+    </div>
+    <div class="protect-item">
+      <span class="protect-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 3v18h18" />
+          <path d="M7 15v-4M12 15V7M17 15v-7" />
+        </svg>
+      </span>
+      <span>Detailed<br />Reports</span>
+    </div>
+  </div>
+</section>
+
+<section class="section tools-section" id="live-tools">
+  <div class="container">
+    <div class="section-head">
+      <span class="pill-label"><span class="pulse-dot"></span> Live public tools</span>
+      <h2>Check a domain.<br /><span class="head-muted">Hunt its lookalikes.</span></h2>
+      <p>Both tools are open to every visitor. Domain Search reads live RDAP registration facts; the Lookalike Scanner generates variants and verifies each one with real RDAP and TLS evidence. Public results are temporary and never touch an agency workspace.</p>
+    </div>
+    <dg-public-tools />
   </div>
 </section>
 
@@ -121,7 +292,7 @@
             </div>
             <div>
               <span>Healthy</span>
-              <strong class="t-mint">2</strong>
+              <strong class="t-ok">2</strong>
             </div>
             <div>
               <span>Needs action</span>
@@ -171,7 +342,7 @@
           </svg>
         </span>
         <h3>Workspace isolation</h3>
-        <p>JWT sessions and server-enforced roles keep every domain, client, notification, and report scoped to the correct workspace.</p>
+        <p>Secure sessions and server-enforced roles keep every domain, client, notification, and report scoped to the correct workspace.</p>
         <span class="security-tag">Server enforced</span>
       </article>
 
@@ -215,20 +386,20 @@
     </div>
 
     <div class="cta-panel" id="contact">
-      <div class="cta-orb" aria-hidden="true"></div>
-      <span class="pill-label">Start your watch</span>
-      <h2>Your next expired domain<br /><span class="t-mint">shouldn't be a surprise.</span></h2>
-      <p>Create a workspace, add your domains, and let the first live scan show you what needs attention.</p>
-      <div class="cta-actions">
-        <a class="dg-btn hero-primary" routerLink="/auth/register">
-          Create Free Workspace
-          <svg class="cta-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M7 17 17 7M8 7h9v9" />
-          </svg>
-        </a>
-        <a class="dg-btn hero-secondary" routerLink="/auth/login">Sign In</a>
+      <span class="cta-shield" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2.6 20 6v6.2c0 4.9-3.3 8.1-8 9.2-4.7-1.1-8-4.3-8-9.2V6l8-3.4Z" />
+          <path d="M9 11.6l2 2 4-4" />
+        </svg>
+      </span>
+      <div class="cta-copy">
+        <h2>Stay ahead of domain risks.</h2>
+        <p>Get started with DomainGuard and protect your digital presence.</p>
       </div>
-      <span class="cta-note">Live RDAP checks · TLS verification · No credit card required</span>
+      <a class="hero-primary cta-button" routerLink="/auth/register">
+        Create Your Account
+        <span class="cta-arrow" aria-hidden="true">→</span>
+      </a>
     </div>
   </div>
 </section>
@@ -236,24 +407,29 @@
 <footer class="footer">
   <div class="container foot-grid">
     <div class="foot-brand">
-      <a class="footer-logo" routerLink="/">Domain<span>Guard</span></a>
+      <a class="footer-logo" routerLink="/">
+        <span class="footer-mark" aria-hidden="true"></span>
+        <span>Domain<span>Guard</span></span>
+      </a>
       <p>Domain expiry monitoring and renewal operations with live RDAP checks, TLS intelligence, and workspace-scoped access.</p>
+      <span class="foot-tag">LIVE RDAP · TLS VERIFICATION · WORKSPACE-SCOPED</span>
+    </div>
+    <div>
+      <strong>Tools</strong>
+      <a routerLink="/" fragment="live-tools">Domain Search</a>
+      <a routerLink="/" fragment="live-tools">Lookalike Scanner</a>
     </div>
     <div>
       <strong>Platform</strong>
       <a href="#features">Capabilities</a>
       <a href="#how">How it works</a>
       <a href="#security">Security</a>
-    </div>
-    <div>
-      <strong>Access</strong>
       <a routerLink="/auth/login">Sign in</a>
       <a routerLink="/auth/register">Create account</a>
-      <a routerLink="/" fragment="contact">Contact</a>
     </div>
   </div>
   <div class="container foot-bottom">
     <span>© {{ year }} DomainGuard</span>
-    <span class="foot-tag">LIVE RDAP · TLS VERIFICATION · WORKSPACE-SCOPED</span>
+    <span>Built for agencies, MSPs, and in-house brand teams</span>
   </div>
 </footer>

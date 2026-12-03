@@ -1,0 +1,26 @@
+<form class="intel-search" [class.compact]="compact" (ngSubmit)="submit()">
+  <div class="intel-input-row">
+    <span class="intel-prefix" aria-hidden="true">https://</span>
+    <input
+      class="intel-input"
+      name="intelligenceDomain"
+      [ngModel]="domain()"
+      (ngModelChange)="domain.set($event); error.set('')"
+      placeholder="example.com"
+      autocomplete="off"
+      spellcheck="false"
+      [disabled]="busy"
+      aria-label="Domain to scan"
+    />
+    <button class="dg-btn primary intel-submit" type="submit" [disabled]="busy || !domain().trim()">
+      @if (busy) { <span class="intel-spinner" aria-hidden="true"></span> Scanning }
+      @else { Scan domain }
+    </button>
+  </div>
+  @if (error()) {
+    <p class="intel-error" role="alert">{{ error() }}</p>
+  }
+  @if (!compact) {
+    <p class="intel-hint">Generates bounded lookalike candidates and verifies them with live RDAP and TLS. Similarity is not a maliciousness verdict.</p>
+  }
+</form>

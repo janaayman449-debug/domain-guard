@@ -31,6 +31,8 @@ This is **not** a mock API. Application data is stored in MongoDB, passwords are
 - **WhatsApp Cloud API alerts:** approved Meta templates, honest `not_configured`/`failed` delivery states and per-notification delivery records
 - **Bulk CSV import:** quoted CSV parsing, existing-client matching, idempotent domain updates and per-row results
 - **Read-only client share portal:** expiring and revocable 256-bit share links that expose only the client's domain portfolio and TLS/expiry states
+- **Domain Intelligence:** bounded lookalike-domain generation, live RDAP/TLS verification, transparent risk evidence, persisted scan history, candidate filters/detail reports, previous-scan comparison and deduplicated notifications
+- **Public domain tools:** anonymous RDAP domain search and ephemeral in-memory lookalike scans on the public landing page; rate limited, capped, SSRF-safe and never touching workspace data
 - **Audit logging:** workspace-scoped and platform-wide activity trails for domain, client, renewal, team, sharing, import and system operations
 - Cron jobs for monitoring, TLS and notification sweeps
 - Database-backed CSV reports, including TLS risk reporting
@@ -45,11 +47,12 @@ server/
     controllers/   HTTP-only request/response layer
     middleware/    auth, tenant scoping, validation, errors, rate limiting
     models/        User, Workspace, Client, Domain, MonitoringCheck, SslCheck,
-                   Notification, RenewalRecord, ClientShare, AuditLog
+                   Notification, RenewalRecord, ClientShare, AuditLog,
+                   IntelligenceScan, IntelligenceCandidate
     routes/        versionable route modules
     services/      business logic (auth, RDAP, TLS, monitoring, renewals, email,
                    WhatsApp, notifications, import, sharing, audit, dashboards,
-                   reports, admin)
+                   reports, admin, intelligence)
     jobs/          Node-Cron jobs and job status tracking
     scripts/       secure seed script
     utils/         errors, pagination, serialization, status derivation, tokens
@@ -137,7 +140,12 @@ See `server/.env.example` for the full production template.
 | `NOTIFICATIONS_CRON` | Alert sweep, default daily at 08:00 |
 | `CRON_TIMEZONE`, `CRON_ENABLED` | Scheduler configuration |
 | `MONITORING_BATCH_SIZE`, `MONITORING_CONCURRENCY` | Registry-friendly batching |
-| `RATE_LIMIT_*`, `DELIVERY_RATE_LIMIT_MAX` | Global/auth/monitoring limits and test-delivery limit |
+| `RATE_LIMIT_*`, `DELIVERY_RATE_LIMIT_MAX`, `INTELLIGENCE_RATE_LIMIT_MAX` | Global/auth/monitoring/test-delivery/intelligence limits |
+| `INTELLIGENCE_MAX_CANDIDATES`, `INTELLIGENCE_HARD_CANDIDATE_LIMIT` | Candidate cap per scan and hard safety ceiling |
+| `INTELLIGENCE_CONCURRENCY`, `INTELLIGENCE_TLS_CONCURRENCY` | RDAP and TLS lookup concurrency |
+| `INTELLIGENCE_CACHE_TTL_MS`, `INTELLIGENCE_RDAP_TIMEOUT_MS`, `INTELLIGENCE_TLS_TIMEOUT_MS` | Caching and external lookup timeouts |
+| `INTELLIGENCE_TLS_ENABLED`, `INTELLIGENCE_SCAN_STALE_MS` | TLS analysis toggle and stale-running-scan recovery |
+| `INTELLIGENCE_TLDS`, `INTELLIGENCE_KEYWORDS` | Alternative TLD and suspicious keyword lists |
 | `SSL_MONITORING_ENABLED`, `SSL_MONITORING_CRON`, `SSL_TIMEOUT_MS`, `SSL_MINIMUM_AGE_HOURS` | Real TLS certificate monitoring |
 | `SSL_MONITORING_CONCURRENCY`, `SSL_MONITORING_BATCH_SIZE`, `SSL_RUN_ON_STARTUP` | TLS sweep sizing and startup behavior |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | Email delivery |
@@ -205,7 +213,7 @@ Failure:
 }
 ```
 
-HTTP codes are meaningful: `201` create, `202` not used, `400` bad request, `401` unauthenticated, `403` forbidden/suspended, `404` not found or hidden by tenant isolation, `409` conflict/duplicate, `422` validation, `429` rate limited, `502/503` upstream RDAP failure, `500` unexpected.
+HTTP codes are meaningful: `201` create, `202` accepted for asynchronous intelligence scans, `400` bad request, `401` unauthenticated, `403` forbidden/suspended, `404` not found or hidden by tenant isolation, `409` conflict/duplicate, `422` validation, `429` rate limited, `502/503` upstream RDAP failure, `500` unexpected.
 
 ## Endpoint summary
 
@@ -228,6 +236,8 @@ Full request/response details are in [`docs/API.md`](docs/API.md) and the OpenAP
 | Audit | `GET /api/audit-logs`, `GET /api/audit-logs/actions`, admin `GET /api/admin/audit-logs` |
 | Reports | `GET /api/reports/domains`, `/expiring`, `/expired`, `/unknown`, `/ssl`, `/renewals`, `/export/:type` |
 | Team | `GET/POST /api/team`, `PUT/DELETE /api/team/:id` |
+| Intelligence | `POST /api/intelligence/scan`, `GET /api/intelligence/scans`, `GET /api/intelligence/scans/:id`, `POST /api/intelligence/scans/:id/rescan`, `GET /api/intelligence/scans/:id/candidates`, `GET /api/intelligence/candidates/:id` |
+| Admin intelligence | `GET /api/admin/intelligence/scans`, `GET /api/admin/intelligence/scans/:id` |
 | Admin | overview, system health, platform reports, workspaces, users, audit logs, manual monitoring/TLS/notification job execution |
 
 ### Search, filters, sorting, pagination
@@ -310,6 +320,16 @@ Endpoints:
 - `GET /api/domains/:id/ssl-checks` — certificate history
 - `GET /api/domains/:id` — includes `recentSslChecks`
 
+## Domain Intelligence
+
+Domain Intelligence scans are asynchronous and tenant-scoped. `POST /api/intelligence/scan` accepts `{ "domain": "example.com", "maxCandidates": 30, "includeTls": true }`, persists the scan and candidates, starts background verification and returns `202` with the queued scan. A second request for the same workspace/domain while the first scan is queued or running returns the existing scan with `duplicate: true` instead of starting another. Stale running scans are marked failed after `INTELLIGENCE_SCAN_STALE_MS`.
+
+Candidate generation is bounded and deterministic. It covers substitution, omission, addition, transposition, homoglyph/IDN, alternative TLDs and keyword/hyphenation variants. External checks reuse the existing RDAP and TLS services, are cached for `INTELLIGENCE_CACHE_TTL_MS`, run with controlled concurrency, and use explicit timeouts. The scanner never treats an RDAP failure as proof of availability and never invents an expiration date.
+
+Risk assessment is transparent: the persisted record includes a score, reasons, evidence and a classification (`Potential Lookalike`, `Suspicious`, `Registered`, `Unregistered`, `Unknown`, `No Evidence of Malicious Activity`). Registration, similarity or a valid TLS certificate alone cannot produce a High risk result. Candidate reports include the raw RDAP status/message, TLS status/issuer/expiry and detection reasons.
+
+The Angular page is `/app/intelligence`; the **System Overview** page also exposes a scanner. The page supports live progress polling, scan history, filters, pagination, candidate detail reports, previous-scan comparison and CSV export. Intelligence notifications use the existing notification and delivery pipeline with unique keys; missing SMTP/WhatsApp configuration remains `not_configured`.
+
 ## Bulk CSV import
 
 `POST /api/domains/import` accepts either a CSV string or pre-parsed rows:
@@ -351,6 +371,8 @@ Alerts are stored in MongoDB for every workspace:
 - `ssl_invalid` — untrusted certificate
 - `ssl_unreachable` — failed TLS handshake
 - `monitoring_failure` — RDAP failure or unavailable expiry data
+- `intelligence_registered` / `intelligence_high_risk` / `intelligence_registration_change` - lookalike findings
+- `intelligence_expiry` - the scanned original domain is near expiry
 - `system` — operational messages
 
 A unique key (`workspace + type + domain + expiry date/day`) prevents duplicate notifications. Read/unread is stored with `readAt`.
@@ -437,6 +459,9 @@ Reports are generated from MongoDB with real filters and pagination:
 - JSON/urlencoded body limit is 1 MB so CSV imports remain bounded; rows are capped at 1000 and CSV text at 900 KB
 - Share links use random 256-bit tokens, can expire, can be revoked, expose only client-safe fields and are rate limited by the global API limiter
 - Production startup requires a strong JWT secret and `MONGODB_URI`
+- Intelligence scans/candidates are always read through the authenticated workspace; the frontend cannot supply a trusted workspace ID
+- Candidate generation is capped, external lookups are cached/time-limited/concurrency-limited, and duplicate running scans are rejected
+- TLS checks resolve hostnames and refuse loopback, private, link-local, CGNAT, multicast and cloud metadata addresses (`SSL_BLOCKED_ADDRESS`) to prevent SSRF
 
 ## Testing
 
@@ -444,7 +469,7 @@ Reports are generated from MongoDB with real filters and pagination:
 npm run test:api
 ```
 
-Current suite: **33 tests, 33 passing** (integration, RDAP, TLS, WhatsApp, CSV and audit unit tests).
+Current suite: **52 tests, 52 passing** (integration, RDAP, TLS, intelligence, public tools, WhatsApp, CSV and audit tests).
 
 It covers:
 
@@ -466,8 +491,9 @@ It covers:
 - tenant-scoped and platform-admin audit queries
 - reports and CSV
 - persistence after a database reconnect
+- Domain Intelligence candidate generation, IDN normalization, risk transparency, duplicate protection, workspace isolation, partial RDAP failures and admin scan access
 
-The tests use `mongodb-memory-server`, which launches a real `mongod` binary. If you have a local MongoDB binary, the test helper auto-detects `server/.mongo/dist/**/mongod.exe`; otherwise MongoDB Memory Server downloads one. To point at a specific binary:
+Domain Intelligence tests use injected RDAP fetch and TLS connector providers, so they never call live external networks. The remaining suite uses `mongodb-memory-server`, which launches a real `mongod` binary. If you have a local MongoDB binary, the test helper auto-detects `server/.mongo/dist/**/mongod.exe`; otherwise MongoDB Memory Server downloads one. To point at a specific binary:
 
 ```powershell
 $env:MONGOMS_SYSTEM_BINARY="C:\path\to\mongod.exe"
@@ -497,6 +523,8 @@ Email delivery itself was **not** claimed as verified because no SMTP credential
 The Angular frontend calls the API through relative `/api` URLs. In development, `proxy.conf.json` forwards `/api` to `http://localhost:5000`, avoiding CORS and hardcoded hosts.
 
 - Set CORS `CORS_ORIGINS=http://localhost:4200` when the frontend calls the API directly.
+- Domain Intelligence is available at `/app/intelligence` for agency owners and staff.
+- The public landing page exposes anonymous **Domain Search** and **Lookalike Scanner** tools backed by `/api/public/*`. Public scans are ephemeral (in-memory, TTL, UUID-only access) and never appear in workspace scan history.
 - Register/login and store the returned JWT; the frontend keeps only the session token in browser storage.
 - Send `Authorization: Bearer <token>` on all protected requests.
 - Agency users do not send a workspace scope; the server uses their JWT.

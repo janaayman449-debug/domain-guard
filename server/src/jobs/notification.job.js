@@ -13,15 +13,30 @@ async function runNotificationJob() {
   const started = Date.now();
 
   try {
-    const [expiry, ssl] = await Promise.all([
+    // Run both generators independently so one failing sweep never discards the other.
+    const [expiryResult, sslResult] = await Promise.allSettled([
       generateExpiryNotifications(),
       generateSslNotifications(),
     ]);
+    if (expiryResult.status === 'rejected' && sslResult.status === 'rejected') {
+      throw expiryResult.reason;
+    }
+    const empty = { scanned: 0, created: 0 };
+    const expiry = expiryResult.status === 'fulfilled' ? expiryResult.value : empty;
+    const ssl = sslResult.status === 'fulfilled' ? sslResult.value : empty;
+    const errors = [];
+    if (expiryResult.status === 'rejected') errors.push(`expiry: ${expiryResult.reason?.message || expiryResult.reason}`);
+    if (sslResult.status === 'rejected') errors.push(`ssl: ${sslResult.reason?.message || sslResult.reason}`);
+    if (errors.length) {
+      state.notifications.lastError = errors.join('; ');
+      logger.error('Scheduled notification sweep completed with errors', { errors: state.notifications.lastError });
+    }
     const result = {
       scanned: expiry.scanned + ssl.scanned,
       created: expiry.created + ssl.created,
       expiry,
       ssl,
+      errors,
       durationMs: Date.now() - started,
       finishedAt: new Date(),
     };
@@ -31,6 +46,7 @@ async function runNotificationJob() {
       created: result.created,
       expiryCreated: expiry.created,
       sslCreated: ssl.created,
+      errors: errors.length,
     });
     return result;
   } catch (error) {

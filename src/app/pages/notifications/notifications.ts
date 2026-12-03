@@ -18,16 +18,27 @@ export class NotificationsPageComponent {
   constructor(private auth: AuthService, private data: DataService, private toast: ToastService) {}
   fmtDT = formatDateTime;
   typeClass(t: string){
-    if (t === 'expired' || t === 'ssl-expired' || t === 'ssl-invalid' || t === 'ssl-unreachable') return 'expired';
-    if (t === 'monitoring-failure') return 'unknown';
+    if (t === 'expired' || t === 'ssl-expired' || t === 'ssl-invalid' || t === 'ssl-unreachable' || t === 'intelligence-high-risk') return 'expired';
+    if (t === 'monitoring-failure' || t === 'intelligence-registration-change') return 'unknown';
+    if (t === 'intelligence-registered' || t === 'intelligence-expiry' || t === 'intelligence-tls-expiry') return 'expiring-soon';
     return t.includes('7') || t.includes('30') ? 'expiring-soon' : 'active';
   }
   typeLabel(t: string){
-    return t === 'ssl-30-day' ? 'TLS 30-day'
+    return t === '30-day' ? '30-day expiry'
+      : t === '7-day' ? '7-day expiry'
+      : t === 'expired' ? 'Domain expired'
+      : t === 'monitoring-failure' ? 'Monitoring failure'
+      : t === 'ssl-30-day' ? 'TLS 30-day'
       : t === 'ssl-7-day' ? 'TLS 7-day'
       : t === 'ssl-expired' ? 'TLS expired'
       : t === 'ssl-invalid' ? 'TLS untrusted'
       : t === 'ssl-unreachable' ? 'TLS unreachable'
+      : t === 'intelligence-registered' ? 'Lookalike registered'
+      : t === 'intelligence-high-risk' ? 'High-risk lookalike'
+      : t === 'intelligence-registration-change' ? 'Registration changed'
+      : t === 'intelligence-expiry' ? 'Scanned domain expiry'
+      : t === 'intelligence-tls-expiry' ? 'Scanned domain TLS'
+      : t === 'system' ? 'System'
       : t;
   }
   channelClass(status?: string){
@@ -35,6 +46,12 @@ export class NotificationsPageComponent {
     if (status === 'sent') return 'active';
     if (status === 'failed') return 'expired';
     return 'unknown';
+  }
+  channelLabel(status?: string){
+    return status === 'sent' ? 'Sent'
+      : status === 'failed' ? 'Failed'
+      : status === 'not_configured' ? 'Not configured'
+      : status || '';
   }
   async markRead(id:string){
     try { await this.data.markNotificationRead(id); }
@@ -51,7 +68,7 @@ export class NotificationsPageComponent {
   async remove(id:string){
     try {
       await this.data.deleteNotification(id);
-      this.toast.info('Notification deleted','The notification was removed from MongoDB.');
+      this.toast.info('Notification deleted','The notification was removed from the Alerts Center.');
     } catch (error) {
       this.toast.error('Notification not deleted', error instanceof Error ? error.message : 'The request failed.');
     }

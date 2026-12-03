@@ -1,0 +1,274 @@
+<div class="tools-grid">
+  <article class="tool-card" aria-labelledby="public-search-title">
+    <header class="tool-head">
+      <span class="tool-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+      </span>
+      <div>
+        <span class="tool-kicker mono">01 · DOMAIN SEARCH</span>
+        <h3 id="public-search-title">Domain Search</h3>
+        <p>Enter any domain to read its authoritative RDAP record: registrar, registration and expiration dates, domain status, and whether the registration is verified.</p>
+      </div>
+    </header>
+
+    <form class="tool-form" (ngSubmit)="submitLookup()">
+      <div class="tool-input">
+        <span class="tool-prefix mono" aria-hidden="true">https://</span>
+        <input
+          class="tool-field"
+          name="publicDomainSearch"
+          type="text"
+          inputmode="url"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="example.com"
+          aria-label="Domain to look up"
+          [ngModel]="searchDomain()"
+          (ngModelChange)="searchDomain.set($event); searchError.set('')"
+          [disabled]="searchBusy()"
+        />
+        <button class="tool-btn" type="submit" [disabled]="searchBusy() || !searchDomain().trim()">
+          @if (searchBusy()) {
+            <span class="tool-spinner" aria-hidden="true"></span> Querying RDAP
+          } @else {
+            Search domain
+          }
+        </button>
+      </div>
+    </form>
+
+    @if (searchError()) {
+      <p class="tool-error" role="alert">{{ searchError() }}</p>
+    }
+
+    @if (lookup(); as l) {
+      <div class="tool-result">
+        <div class="result-head">
+          <div class="result-domain">
+            <strong class="mono">{{ l.unicodeDomain }}</strong>
+            <span>{{ l.source }} · checked {{ fmtDT(l.checkedAt) }}</span>
+          </div>
+          <span [class]="verificationClass(l.registrationStatus)">{{ l.verificationStatus }}</span>
+        </div>
+
+        <dl class="fact-grid">
+          <div>
+            <dt>Registrar</dt>
+            <dd>{{ l.registrar || 'Not provided by RDAP' }}</dd>
+          </div>
+          <div>
+            <dt>Registration date</dt>
+            <dd>{{ fmt(l.creationDate) }}</dd>
+          </div>
+          <div>
+            <dt>RDAP expiration</dt>
+            <dd>
+              {{ fmt(l.expirationDate) }}
+              @if (l.daysRemaining !== null) {
+                <small>{{ l.daysRemaining }} day(s) remaining</small>
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>Registration status</dt>
+            <dd>{{ l.registrationStatus }}</dd>
+          </div>
+        </dl>
+
+        @if (l.domainStatuses.length) {
+          <div class="status-chips" aria-label="RDAP domain statuses">
+            @for (status of l.domainStatuses; track status) {
+              <span class="chip mono">{{ formatStatus(status) }}</span>
+            }
+          </div>
+        }
+
+        <p class="tool-note">{{ l.rdapMessage }}</p>
+
+        @if (!l.verified) {
+          <p class="tool-caution">RDAP did not confirm a registered domain. No expiration date is displayed unless the registry returned one.</p>
+        }
+      </div>
+    } @else if (!searchBusy()) {
+      <p class="tool-placeholder">Results appear here — no sign-in required.</p>
+    }
+  </article>
+
+  <article class="tool-card" aria-labelledby="public-scan-title">
+    <header class="tool-head">
+      <span class="tool-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 21a9 9 0 1 0-9-9" />
+          <path d="M12 7v5l3 2" />
+          <path d="M3 21l3.5-3.5" />
+        </svg>
+      </span>
+      <div>
+        <span class="tool-kicker mono">02 · DOMAIN INTELLIGENCE</span>
+        <h3>Lookalike Scanner</h3>
+        <p>Generate typo, homoglyph, keyword, and TLD variants, then verify each candidate with real RDAP and TLS evidence. Similarity and risk are explained, never guessed.</p>
+      </div>
+    </header>
+
+    <form class="tool-form" (ngSubmit)="submitScan()">
+      <div class="tool-input">
+        <span class="tool-prefix mono" aria-hidden="true">https://</span>
+        <input
+          class="tool-field"
+          name="publicDomainScan"
+          type="text"
+          inputmode="url"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="yourbrand.com"
+          aria-label="Domain to scan for lookalikes"
+          [ngModel]="scanDomain()"
+          (ngModelChange)="scanDomain.set($event); scanError.set('')"
+          [disabled]="scanBusy()"
+        />
+        <button class="tool-btn" type="submit" [disabled]="scanBusy() || !scanDomain().trim()">
+          @if (scanBusy()) {
+            <span class="tool-spinner" aria-hidden="true"></span> Starting
+          } @else {
+            Scan lookalikes
+          }
+        </button>
+      </div>
+      <label class="tool-toggle">
+        <input
+          type="checkbox"
+          [ngModel]="includeTls()"
+          (ngModelChange)="includeTls.set($event)"
+          [ngModelOptions]="{ standalone: true }"
+          [disabled]="scanBusy()"
+        />
+        <span>TLS certificate checks</span>
+        <small>Runs a real TLS handshake for the scanned domain and the most similar registered candidates.</small>
+      </label>
+    </form>
+
+    @if (scanError()) {
+      <p class="tool-error" role="alert">{{ scanError() }}</p>
+    }
+
+    @if (scan(); as s) {
+      <div class="scan-meta">
+        <span [class]="scanStatusClass(s.status)">{{ scanStatusLabel(s.status) }}</span>
+        <span class="tool-muted">
+          {{ s.counts.candidates }} candidates · {{ s.counts.registered }} registered · {{ s.counts.highRisk }} high risk
+        </span>
+      </div>
+
+      @if (isRunning()) {
+        <div class="scan-progress">
+          <div class="progress-meta mono">
+            <span>Verified {{ s.progress.rdapCompleted }} / {{ s.progress.total }} lookups</span>
+            <span>{{ progressPct() }}%</span>
+          </div>
+          <div class="progress-track" role="progressbar" [attr.aria-valuenow]="progressPct()" aria-valuemin="0" aria-valuemax="100">
+            <span [style.width.%]="progressPct()"></span>
+          </div>
+          <p class="tool-note">Live RDAP lookups are running. This public report is temporary and is not stored in any workspace.</p>
+        </div>
+      } @else if (s.status === 'failed') {
+        <p class="tool-caution">{{ s.error }}</p>
+      } @else {
+        <div class="original-strip">
+          <div>
+            <span>Scanned domain</span>
+            <strong class="mono">{{ s.domain }}</strong>
+          </div>
+          <div>
+            <span>Registrar</span>
+            <strong>{{ s.original.registrar || 'Not provided' }}</strong>
+          </div>
+          <div>
+            <span>RDAP expiration</span>
+            <strong>{{ fmt(s.original.expirationDate) }}</strong>
+          </div>
+        </div>
+
+        @if (!candidates().length) {
+          <p class="tool-placeholder">No lookalike candidates were generated within the bounded limit. Try another domain.</p>
+        } @else {
+          <div class="candidate-list">
+            @for (c of candidates(); track c.domain) {
+              <div class="candidate" [class.open]="expanded() === c.domain">
+                <button
+                  class="candidate-main"
+                  type="button"
+                  (click)="toggleDetails(c.domain)"
+                  [attr.aria-expanded]="expanded() === c.domain"
+                >
+                  <span class="candidate-name">
+                    <strong class="mono">{{ c.unicodeDomain || c.domain }}</strong>
+                    <small>{{ reasonSummary(c) }}</small>
+                  </span>
+                  <span class="sim mono">{{ c.similarityScore }}%</span>
+                  <span [class]="regClass(c.registrationStatus)">{{ c.registrationStatus }}</span>
+                  <span [class]="riskClass(c.risk.level)">{{ c.risk.level }} · {{ c.risk.score }}</span>
+                  <span class="chev" aria-hidden="true">{{ expanded() === c.domain ? '−' : '+' }}</span>
+                </button>
+
+                @if (expanded() === c.domain) {
+                  <div class="candidate-detail">
+                    <div class="detail-facts">
+                      <div>
+                        <span>RDAP expiration</span>
+                        <strong>{{ fmt(c.expirationDate) }}</strong>
+                        @if (c.daysRemaining !== null) { <small>{{ c.daysRemaining }} day(s)</small> }
+                      </div>
+                      <div>
+                        <span>TLS certificate</span>
+                        <strong><span [class]="tlsClass(c.tls.status)">{{ c.tls.status }}</span></strong>
+                        <small>{{ c.tls.issuer || c.tls.message || 'Not checked' }}</small>
+                      </div>
+                      <div>
+                        <span>Registrar</span>
+                        <strong>{{ c.registrar || 'Not provided' }}</strong>
+                      </div>
+                      <div>
+                        <span>Similarity</span>
+                        <strong>{{ c.similarityScore }}% · {{ c.similarityBand }}</strong>
+                      </div>
+                    </div>
+
+                    <div class="detail-cols">
+                      <div>
+                        <h4>Detection reasons</h4>
+                        <ul>
+                          @for (reason of c.detectionReasons; track reason) { <li>{{ reason }}</li> }
+                        </ul>
+                      </div>
+                      <div>
+                        <h4>Risk evidence</h4>
+                        <ul>
+                          @for (reason of c.risk.reasons; track reason) { <li>{{ reason }}</li> }
+                        </ul>
+                      </div>
+                    </div>
+
+                    <p class="tool-note">
+                      {{ c.rdap.message }}
+                      @if (c.risk.evidence.length) { <span class="detail-extra">{{ c.risk.evidence.join(' ') }}</span> }
+                    </p>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+
+        <p class="tool-note">
+          Public scans are ephemeral and never saved to an agency workspace. Similarity, registration, and a valid certificate are evidence for review — not proof of malicious intent.
+          <a routerLink="/auth/register">Create a workspace</a> to keep scan history and monitor your portfolio.
+        </p>
+      }
+    } @else if (!scanBusy()) {
+      <p class="tool-placeholder">Scan results appear here — no account required.</p>
+    }
+  </article>
+</div>

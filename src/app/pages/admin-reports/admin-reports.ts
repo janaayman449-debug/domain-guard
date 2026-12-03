@@ -24,10 +24,10 @@ export class AdminReportsPageComponent {
   })));
   constructor(public data: DataService) {}
   export(){ downloadCsv('domainguard-platform-report.csv', this.rows()); }
-  byAgency = computed<ChartConfiguration>(() => ({ type:'bar', data:{ labels:this.rows().map(r=>r.Workspace), datasets:[{ label:'Domains', data:this.rows().map(r=>r.Domains), backgroundColor:'rgba(94,234,212,.34)', borderColor:'rgba(94,234,212,.8)', borderWidth:1, borderRadius:8 }]}, options:{plugins:{legend:{display:false}}} }));
+  byAgency = computed<ChartConfiguration>(() => ({ type:'bar', data:{ labels:this.rows().map(r=>r.Workspace), datasets:[{ label:'Domains', data:this.rows().map(r=>r.Domains), backgroundColor:'rgba(225,29,53,.34)', borderColor:'rgba(255,53,77,.85)', borderWidth:1, borderRadius:8 }]}, options:{plugins:{legend:{display:false}}} }));
   risk = computed<ChartConfiguration<'doughnut'>>(() => {
     const counts = this.data.adminOverview()?.domainsByStatus || {};
     const labels = ['Active','Expiring Soon','Expired','Unknown'];
-    return { type:'doughnut', data:{ labels, datasets:[{ data:labels.map(label=>counts[label]||0), backgroundColor:['rgba(52,211,153,.72)','rgba(251,191,36,.72)','rgba(251,113,133,.72)','rgba(167,139,250,.65)'], borderColor:'#0b0f20', borderWidth:3 }]}, options:{cutout:'62%'} };
+    return { type:'doughnut', data:{ labels, datasets:[{ data:labels.map(label=>counts[label]||0), backgroundColor:['rgba(52,211,153,.72)','rgba(251,191,36,.72)','rgba(255,53,77,.75)','rgba(161,161,170,.6)'], borderColor:'#121217', borderWidth:3 }]}, options:{cutout:'62%'} };
   });
 }

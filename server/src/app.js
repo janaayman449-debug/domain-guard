@@ -41,8 +41,16 @@ app.use(mongoSanitize);
 
 if (!config.isTest) {
   app.use(
-    morgan(config.isProduction ? 'combined' : 'dev', {
+    morgan(':method :safeurl :status :res[content-length] - :response-time ms', {
       stream: { write: (message) => logger.info(message.trim()) },
+      tokens: {
+        // Bearer share tokens live in the URL; never persist them in logs.
+        safeurl: (tokens, req, res) =>
+          String(tokens.url(req, res) || '').replace(
+            /\/api\/public\/shares\/[0-9a-f]{16,}/i,
+            '/api/public/shares/[redacted]',
+          ),
+      },
     }),
   );
 }
@@ -107,7 +115,9 @@ app.use('/api/reports', require('./routes/report.routes'));
 app.use('/api/audit-logs', require('./routes/audit.routes'));
 app.use('/api/shares', require('./routes/share.routes'));
 app.use('/api/public/shares', require('./routes/public-share.routes'));
+app.use('/api/public', require('./routes/public.routes'));
 app.use('/api/team', require('./routes/team.routes'));
+app.use('/api/intelligence', require('./routes/intelligence.routes'));
 app.use('/api/admin', require('./routes/admin.routes'));
 
 app.use(notFound);

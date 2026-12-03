@@ -106,15 +106,19 @@ async function resolveRdapBaseUrl(domain, fetchImpl) {
   }
 }
 
-function extractExpirationDate(body) {
+function extractEventDate(body, actionName) {
   const events = Array.isArray(body.events) ? body.events : [];
   for (const event of events) {
     const action = String(event.eventAction || event.action || '').toLowerCase();
-    if (action !== 'expiration' || !event.eventDate) continue;
+    if (action !== actionName || !event.eventDate) continue;
     const date = new Date(event.eventDate);
     if (!Number.isNaN(date.getTime())) return date;
   }
   return null;
+}
+
+function extractExpirationDate(body) {
+  return extractEventDate(body, 'expiration');
 }
 
 function findRegistrar(entities) {
@@ -198,6 +202,7 @@ async function lookupDomain(domainValue, options = {}) {
     });
   }
 
+  const creationDate = extractEventDate(body, 'registration');
   const expirationDate = extractExpirationDate(body);
   const registrar = findRegistrar(body.entities) || '';
   const rdapStatuses = Array.isArray(body.status) ? body.status.map(String) : [];
@@ -208,6 +213,7 @@ async function lookupDomain(domainValue, options = {}) {
     rdapUrl,
     httpStatus: response.status,
     registrar,
+    creationDate,
     expirationDate,
     confidence: expirationDate ? 'verified' : 'unknown',
     rdapStatuses,

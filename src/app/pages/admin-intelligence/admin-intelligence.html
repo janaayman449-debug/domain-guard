@@ -1,0 +1,110 @@
+<div class="dg-page">
+  <div class="dg-page-header">
+    <div>
+      <span class="dg-eyebrow admin">Super admin</span>
+      <h1 class="dg-page-title">Domain Intelligence</h1>
+      <p class="dg-page-sub">Platform-wide lookalike-domain scans across every workspace.</p>
+    </div>
+    <div class="dg-toolbar">
+      <button class="dg-btn" (click)="load()" [disabled]="loading()">{{ loading() ? 'LOADING…' : 'REFRESH' }}</button>
+    </div>
+  </div>
+
+  <div class="dg-card dg-filter-card">
+    <div class="dg-toolbar">
+      <input
+        class="dg-input"
+        placeholder="Search domain…"
+        [ngModel]="q()"
+        (ngModelChange)="q.set($event)"
+        (keyup.enter)="applyFilters()"
+        aria-label="Search scans by domain"
+      />
+      <select
+        class="dg-select"
+        [ngModel]="status()"
+        (ngModelChange)="status.set($event); applyFilters()"
+        aria-label="Filter by scan status"
+      >
+        <option value="all">All statuses</option>
+        <option value="queued">Queued</option>
+        <option value="running">Scanning</option>
+        <option value="completed">Completed</option>
+        <option value="partial">Partial</option>
+        <option value="failed">Failed</option>
+      </select>
+      <select
+        class="dg-select"
+        [ngModel]="workspaceId()"
+        (ngModelChange)="workspaceId.set($event); applyFilters()"
+        aria-label="Filter by workspace"
+      >
+        <option value="all">All workspaces</option>
+        @for (w of data.agencies(); track w.id) {
+          <option [value]="w.id">{{ w.name }}</option>
+        }
+      </select>
+      <button class="dg-btn sm primary" (click)="applyFilters()" [disabled]="loading()">APPLY</button>
+    </div>
+  </div>
+
+  @if (error()) {
+    <div class="dg-card admin-intel-error" role="alert">
+      <strong>Could not load scans</strong>
+      <span>{{ error() }}</span>
+      <button class="dg-btn sm" (click)="load()">Retry</button>
+    </div>
+  } @else if (loading() && !scans().length) {
+    <div class="dg-card admin-intel-state"><span class="admin-intel-spinner" aria-hidden="true"></span> Loading platform scans…</div>
+  } @else if (!scans().length) {
+    <div class="dg-card admin-intel-state">No intelligence scans match this view yet.</div>
+  } @else {
+    <div class="dg-table-wrap">
+      <table class="dg-table" style="min-width:1080px">
+        <thead>
+          <tr>
+            <th>Domain</th>
+            <th>Workspace</th>
+            <th>Status</th>
+            <th>Candidates</th>
+            <th>Registered</th>
+            <th>High risk</th>
+            <th>Started</th>
+            <th>Duration</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (scan of scans(); track scan.id) {
+            <tr>
+              <td class="strong">
+                {{ scan.domain }}
+                @if (scan.original.registrationStatus && scan.original.registrationStatus !== 'Unknown') {
+                  <div class="mono admin-intel-sub">{{ scan.original.registrationStatus }}</div>
+                }
+              </td>
+              <td>{{ workspace(scan.workspaceId) }}</td>
+              <td><span [class]="'scan-status ' + scan.status">{{ scanStatusLabel(scan.status) }}</span></td>
+              <td>{{ scan.counts.candidates }}</td>
+              <td>{{ scan.counts.registered }}</td>
+              <td [class.danger-text]="scan.counts.highRisk > 0">{{ scan.counts.highRisk }}</td>
+              <td class="mono small">{{ fmtDT(scan.createdAt) }}</td>
+              <td class="mono small">{{ duration(scan) }}</td>
+              <td><a class="dg-btn sm" [routerLink]="['/admin/intelligence', scan.id]">Report</a></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (meta(); as m) {
+      <div class="admin-intel-pagination">
+        <span class="mono">{{ m.total }} scan(s) · page {{ m.page }} of {{ m.pages }}</span>
+        <div>
+          <button class="dg-btn sm" (click)="previousPage()" [disabled]="!m.hasPreviousPage">Previous</button>
+          <button class="dg-btn sm" (click)="nextPage()" [disabled]="!m.hasNextPage">Next</button>
+        </div>
+      </div>
+    }
+  }
+</div>

@@ -2,6 +2,8 @@ const mongoose = require('mongoose');
 const Client = require('../models/Client');
 const Domain = require('../models/Domain');
 const MonitoringCheck = require('../models/MonitoringCheck');
+const SslCheck = require('../models/SslCheck');
+const ClientShare = require('../models/ClientShare');
 const RenewalRecord = require('../models/RenewalRecord');
 const Notification = require('../models/Notification');
 const AppError = require('../utils/AppError');
@@ -110,12 +112,16 @@ async function deleteClient(workspaceId, clientId, options = {}) {
     const domainIds = domains.map((domain) => domain._id);
     await Promise.all([
       MonitoringCheck.deleteMany({ workspaceId, domainId: { $in: domainIds } }),
+      SslCheck.deleteMany({ workspaceId, domainId: { $in: domainIds } }),
       RenewalRecord.deleteMany({ workspaceId, domainId: { $in: domainIds } }),
       Notification.deleteMany({ workspaceId, domainId: { $in: domainIds } }),
       Domain.deleteMany({ workspaceId, clientId: client._id }),
     ]);
   }
-  await client.deleteOne();
+  await Promise.all([
+    ClientShare.deleteMany({ workspaceId, clientId: client._id }),
+    client.deleteOne(),
+  ]);
   return { deletedDomains: options.cascade ? domains.length : 0 };
 }
 

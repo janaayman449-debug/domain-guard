@@ -1,19 +1,20 @@
 <div class="dg-page">
   <div class="dg-page-header">
     <div>
+      <span class="dg-eyebrow" [class.admin]="admin()">{{ admin() ? 'Super admin' : 'Security' }}</span>
       <h1 class="dg-page-title">Audit Log</h1>
-      <p class="dg-page-sub mono" style="font-size:.82rem">
-        {{ admin() ? '[ROOT] Cross-workspace immutable activity trail.' : 'Workspace activity trail for domains, clients, renewals, team, and notification settings.' }}
-        Every entry is written to MongoDB with actor, entity, request context, and timestamp.
+      <p class="dg-page-sub">
+        {{ admin() ? 'Cross-workspace immutable activity trail.' : 'Workspace activity trail for domains, clients, renewals, team, and notification settings.' }}
+        Every entry is persisted with actor, entity, request context, and timestamp.
       </p>
     </div>
     <div class="dg-toolbar"><button class="dg-btn" (click)="load()" [disabled]="loading()">{{ loading() ? 'LOADING…' : 'Refresh' }}</button></div>
   </div>
 
-  <div class="dg-card" style="padding:.8rem;margin-bottom:1rem">
-    <div class="dg-toolbar" style="align-items:flex-end">
+  <div class="dg-card dg-filter-card">
+    <div class="dg-toolbar wide">
       <div style="flex:1;min-width:220px"><label class="dg-label">Search</label><input class="dg-input" placeholder="Actor, entity, or description…" [ngModel]="q()" (ngModelChange)="q.set($event)" /></div>
-      <div><label class="dg-label">Action</label><select class="dg-select" [ngModel]="action()" (ngModelChange)="action.set($event); load(true)"><option value="">All actions</option>@for (item of actions; track item) {<option [value]="item">{{ item }}</option>}</select></div>
+      <div><label class="dg-label">Action</label><select class="dg-select" [ngModel]="action()" (ngModelChange)="action.set($event); load(true)"><option value="">All actions</option>@for (item of actions; track item) {<option [value]="item">{{ actionLabel(item) }}</option>}</select></div>
       <div><label class="dg-label">Entity</label><select class="dg-select" [ngModel]="entityType()" (ngModelChange)="entityType.set($event); load(true)"><option value="">All entities</option><option value="domain">Domain</option><option value="client">Client</option><option value="user">User</option><option value="workspace">Workspace</option><option value="job">Job</option></select></div>
       <button class="dg-btn primary" (click)="load(true)" [disabled]="loading()">Apply Filters</button>
     </div>
@@ -27,9 +28,9 @@
           <tr>
             @if (admin()) {<td>{{ log.workspaceName || 'Platform' }}</td>}
             <td class="muted small mono">{{ fmtDT(log.createdAt) }}</td>
-            <td><div style="font-weight:600">{{ log.actorName || 'System' }}</div><div class="muted small">{{ log.actorEmail || log.actorRole || '—' }}</div></td>
+            <td><div class="strong">{{ log.actorName || 'System' }}</div><div class="muted small">{{ log.actorEmail || log.actorRole || '—' }}</div></td>
             <td><span [class]="'dg-badge ' + actionClass(log.action)">{{ actionLabel(log.action) }}</span></td>
-            <td><div>{{ log.entityLabel || '—' }}</div><div class="muted small mono">{{ log.entityType }}</div></td>
+            <td><div>{{ log.entityLabel || '—' }}</div><div class="muted small mono" style="text-transform:capitalize">{{ log.entityType }}</div></td>
             <td><div>{{ log.description || '—' }}</div><div class="muted small mono">{{ metadataSummary(log.metadata) }}</div></td>
             <td class="muted small"><div class="mono">{{ log.ip || '—' }}</div><div class="ua">{{ log.userAgent || '' }}</div></td>
           </tr>

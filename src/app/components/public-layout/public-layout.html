@@ -1,23 +1,53 @@
 <div class="public-shell">
   <header class="topnav">
-    <a class="brand" routerLink="/" aria-label="DomainGuard home">
-      <span class="brand-text">Domain<span>Guard</span></span>
-    </a>
-    <nav class="links" aria-label="Primary">
-      <a routerLink="/" fragment="top">Home</a>
-      <a routerLink="/" fragment="features">Features</a>
-      <a routerLink="/" fragment="how">How it works</a>
-      <a routerLink="/" fragment="security">Security</a>
-      <a routerLink="/" fragment="contact">Contact</a>
-    </nav>
-    <div class="actions">
-      @if (auth.isLoggedIn()) {
-        <a class="nav-cta" [routerLink]="auth.homeFor(auth.user()!.role)">Open Command Center</a>
-      } @else {
-        <a class="nav-login" routerLink="/auth/login">Log in</a>
-        <a class="nav-cta" routerLink="/auth/register">Get Started</a>
-      }
+    <div class="topnav-inner">
+      <a class="brand" routerLink="/" aria-label="DomainGuard home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.6 20 6v6.2c0 4.9-3.3 8.1-8 9.2-4.7-1.1-8-4.3-8-9.2V6l8-3.4Z" />
+            <path d="M12 7.4v5.4M9.5 9.1h5M9.7 16h4.6" />
+          </svg>
+        </span>
+        <span class="brand-text">Domain<span>Guard</span></span>
+      </a>
+      <nav class="links" aria-label="Primary">
+        <a class="active" routerLink="/" fragment="top" aria-current="page">Home</a>
+        <a routerLink="/" fragment="tools">Tools</a>
+        <a routerLink="/" fragment="features">Features</a>
+        <a routerLink="/" fragment="how">How it works</a>
+        <a routerLink="/" fragment="security">Security</a>
+        <a routerLink="/" fragment="contact">About</a>
+      </nav>
+      <div class="actions">
+        <span class="nav-status"><i aria-hidden="true"></i> Live Tools</span>
+        <span class="nav-divider" aria-hidden="true"></span>
+        @if (auth.isLoggedIn()) {
+          <a class="nav-cta" [routerLink]="auth.homeFor(auth.user()!.role)">
+            Open Command Center
+            <span class="cta-arrow" aria-hidden="true">→</span>
+          </a>
+        } @else {
+          <a class="nav-login" routerLink="/auth/login">Login</a>
+          <a class="nav-cta" routerLink="/auth/register">
+            Get Started
+            <span class="cta-arrow" aria-hidden="true">→</span>
+          </a>
+        }
+        <button class="nav-toggle" type="button" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()" aria-controls="public-mobile-nav" aria-label="Toggle navigation">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
     </div>
+    @if (menuOpen()) {
+      <nav id="public-mobile-nav" class="mobile-nav" aria-label="Mobile">
+        <a routerLink="/" fragment="top" (click)="menuOpen.set(false)">Home</a>
+        <a routerLink="/" fragment="tools" (click)="menuOpen.set(false)">Tools</a>
+        <a routerLink="/" fragment="features" (click)="menuOpen.set(false)">Features</a>
+        <a routerLink="/" fragment="how" (click)="menuOpen.set(false)">How it works</a>
+        <a routerLink="/" fragment="security" (click)="menuOpen.set(false)">Security</a>
+        <a routerLink="/" fragment="contact" (click)="menuOpen.set(false)">About</a>
+      </nav>
+    }
   </header>
   <main class="public-main"><router-outlet /></main>
 </div>

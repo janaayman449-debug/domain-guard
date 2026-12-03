@@ -1,8 +1,56 @@
 const tls = require('node:tls');
+const dns = require('node:dns');
+const net = require('node:net');
 const { domainToASCII } = require('node:url');
 const config = require('../config/env');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Scanning arbitrary hostnames must not reach loopback, private, link-local,
+// CGNAT, multicast or cloud metadata addresses. This applies to both candidate
+// lookalikes and registered domains.
+function isBlockedAddress(address) {
+  if (!address) return true;
+  if (net.isIPv4(address)) {
+    const [a, b] = address.split('.').map(Number);
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true;
+    if (a >= 224) return true;
+    return false;
+  }
+
+  const value = String(address).toLowerCase();
+  if (value === '::1' || value === '::') return true;
+  if (value.startsWith('fe80:') || value.startsWith('fec0:')) return true;
+  if (value.startsWith('fc') || value.startsWith('fd')) return true;
+  if (value.startsWith('ff')) return true;
+  if (value.startsWith('::ffff:')) {
+    const mapped = value.slice(7);
+    if (net.isIPv4(mapped)) return isBlockedAddress(mapped);
+  }
+  return false;
+}
+
+function blockedAddressError() {
+  const error = new Error('Target resolves to a private, loopback or reserved network address');
+  error.code = 'SSL_BLOCKED_ADDRESS';
+  return error;
+}
+
+function safeLookup(hostname, options, callback) {
+  dns.lookup(hostname, { all: true, verbatim: true }, (error, addresses) => {
+    if (error) return callback(error);
+    const list = Array.isArray(addresses) ? addresses : [];
+    const allowed = list.filter((entry) => !isBlockedAddress(entry.address));
+    if (!allowed.length) return callback(blockedAddressError());
+    if (options && options.all) return callback(null, allowed);
+    return callback(null, allowed[0].address, allowed[0].family);
+  });
+}
 
 function truncate(value, max = 300) {
   return String(value || '').slice(0, max);
@@ -142,6 +190,7 @@ function checkCertificate(domainName, options = {}) {
         servername: host,
         rejectUnauthorized: false,
         timeout: timeoutMs,
+        lookup: options.lookup || safeLookup,
       });
     } catch (error) {
       return finish(unreachable('SSL_CONNECTION_FAILED', truncate(error.message, 1000)));
@@ -221,7 +270,7 @@ function checkCertificate(domainName, options = {}) {
     socket.once('error', (error) => {
       finish(
         unreachable(
-          'SSL_CONNECTION_FAILED',
+          error?.code === 'SSL_BLOCKED_ADDRESS' ? 'SSL_BLOCKED_ADDRESS' : 'SSL_CONNECTION_FAILED',
           truncate(error?.message || 'TLS connection failed.', 1000),
           Date.now() - started,
         ),
@@ -257,4 +306,5 @@ module.exports = {
   outcomeFor,
   checkCertificate,
   buildMessage,
+  isBlockedAddress,
 };

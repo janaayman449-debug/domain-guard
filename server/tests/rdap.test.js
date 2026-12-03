@@ -27,7 +27,10 @@ describe('RDAP service', () => {
         response({
           ldhName: 'EXAMPLE.COM',
           status: ['active'],
-          events: [{ eventAction: 'expiration', eventDate: '2027-08-13T04:00:00Z' }],
+          events: [
+            { eventAction: 'registration', eventDate: '2019-08-13T04:00:00Z' },
+            { eventAction: 'expiration', eventDate: '2027-08-13T04:00:00Z' },
+          ],
           entities: [
             {
               roles: ['registrar'],
@@ -39,6 +42,7 @@ describe('RDAP service', () => {
     });
 
     assert.equal(result.domain, 'example.com');
+    assert.equal(result.creationDate.toISOString(), '2019-08-13T04:00:00.000Z');
     assert.equal(result.expirationDate.toISOString(), '2027-08-13T04:00:00.000Z');
     assert.equal(result.confidence, 'verified');
     assert.equal(result.registrar, 'Reserved Registrar');
@@ -52,6 +56,7 @@ describe('RDAP service', () => {
       fetchImpl: bootstrapFetch(() => response({ ldhName: 'NOEXPIRY.COM', events: [] })),
     });
     assert.equal(result.expirationDate, null);
+    assert.equal(result.creationDate, null);
     assert.equal(result.confidence, 'unknown');
   });
 

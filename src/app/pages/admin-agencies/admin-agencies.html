@@ -1,8 +1,8 @@
 <div class="dg-page">
-  <div class="dg-page-header"><div><h1 class="dg-page-title">Agencies</h1><p class="dg-page-sub mono" style="font-size:.82rem">[ADMIN] View, inspect, activate, and suspend real workspace accounts.</p></div></div>
-  <div class="dg-card" style="padding:.8rem;margin-bottom:1rem"><div class="dg-toolbar">
-    <input class="dg-input" style="max-width:320px" placeholder="Search agencies…" [ngModel]="q()" (ngModelChange)="q.set($event)" />
-    <select class="dg-select" style="max-width:200px" [ngModel]="f()" (ngModelChange)="f.set($event)"><option value="all">All statuses</option><option value="Active">Active</option><option value="Suspended">Suspended</option></select>
+  <div class="dg-page-header"><div><span class="dg-eyebrow admin">Super admin</span><h1 class="dg-page-title">Agencies</h1><p class="dg-page-sub">View, inspect, activate, and suspend real workspace accounts.</p></div></div>
+  <div class="dg-card dg-filter-card"><div class="dg-toolbar">
+    <input class="dg-input" placeholder="Search agencies…" [ngModel]="q()" (ngModelChange)="q.set($event)" />
+    <select class="dg-select" [ngModel]="f()" (ngModelChange)="f.set($event)"><option value="all">All statuses</option><option value="Active">Active</option><option value="Suspended">Suspended</option></select>
   </div></div>
   <div class="dg-table-wrap"><table class="dg-table"><thead><tr><th>Agency</th><th>Owner</th><th>Plan</th><th>Domains</th><th>Users</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead><tbody>
     @for (a of filtered(); track a.id) {
@@ -16,8 +16,8 @@
 </div>
 @if (selected()) {
   <div class="dg-modal-backdrop" (click)="selected.set(null)"><div class="dg-modal" (click)="$event.stopPropagation()">
-    <div class="dg-modal-header"><h2 style="margin:0">{{selected()!.name}}</h2><button class="dg-btn sm ghost" (click)="selected.set(null)">×</button></div>
-    <div class="dg-modal-body dg-grid" style="grid-template-columns:1fr 1fr;gap:.75rem">
+    <div class="dg-modal-header"><h2>{{selected()!.name}}</h2><button class="dg-btn sm ghost" (click)="selected.set(null)">×</button></div>
+    <div class="dg-modal-body dg-grid dg-grid-2">
       <div><div class="muted small">Owner</div><strong>{{selected()!.ownerName}}</strong></div>
       <div><div class="muted small">Email</div><strong>{{selected()!.email}}</strong></div>
       <div><div class="muted small">Plan</div><strong>{{selected()!.plan}}</strong></div>

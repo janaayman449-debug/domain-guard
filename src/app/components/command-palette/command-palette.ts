@@ -30,6 +30,7 @@ export class CommandPaletteComponent {
         { label: 'Platform Command Center', hint: '/admin', path: '/admin' },
         { label: 'Agencies', hint: '/admin/agencies', path: '/admin/agencies' },
         { label: 'Global Users', hint: '/admin/users', path: '/admin/users' },
+        { label: 'Platform Intelligence', hint: '/admin/intelligence', path: '/admin/intelligence' },
         { label: 'System Health', hint: '/admin/system-monitoring', path: '/admin/system-monitoring' },
         { label: 'Platform Analytics', hint: '/admin/reports', path: '/admin/reports' },
         { label: 'Admin Settings', hint: '/admin/settings', path: '/admin/settings' },
@@ -42,7 +43,9 @@ export class CommandPaletteComponent {
         { label: 'Live Monitoring', hint: '/app/monitoring', path: '/app/monitoring' },
         { label: 'Renewal Operations', hint: '/app/renewals', path: '/app/renewals' },
         { label: 'Alerts Center', hint: '/app/notifications', path: '/app/notifications' },
+        { label: 'Domain Intelligence', hint: '/app/intelligence', path: '/app/intelligence' },
         { label: 'Analytics & Reports', hint: '/app/reports', path: '/app/reports' },
+        { label: 'Audit Log', hint: '/app/audit-log', path: '/app/audit-log' },
       );
       if (u.role === 'agency_owner') cmds.push({ label: 'Team Management', hint: '/app/team', path: '/app/team' });
       cmds.push({ label: 'Settings', hint: '/app/settings', path: '/app/settings' });

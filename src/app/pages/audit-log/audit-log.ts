@@ -83,7 +83,38 @@ export class AuditLogPageComponent implements OnInit {
   }
 
   actionLabel(action: string): string {
-    return action.replace(/\./g, ' · ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+    const labels: Record<string, string> = {
+      'workspace.updated': 'Workspace · Settings updated',
+      'workspace.status_changed': 'Workspace · Status changed',
+      'client.created': 'Client · Created',
+      'client.updated': 'Client · Updated',
+      'client.deleted': 'Client · Deleted',
+      'client.share_created': 'Client · Share link created',
+      'client.share_revoked': 'Client · Share link revoked',
+      'domain.created': 'Domain · Created',
+      'domain.updated': 'Domain · Updated',
+      'domain.deleted': 'Domain · Deleted',
+      'domain.imported': 'Domain · Imported',
+      'domain.expiry_updated': 'Domain · Expiry updated',
+      'domain.checked': 'Domain · RDAP checked',
+      'domain.ssl_checked': 'Domain · TLS checked',
+      'domain.ssl_bulk_checked': 'Domains · TLS bulk check',
+      'domain.bulk_checked': 'Domains · RDAP bulk check',
+      'renewal.updated': 'Renewal · Updated',
+      'team.created': 'Team · Member added',
+      'team.updated': 'Team · Member updated',
+      'team.deactivated': 'Team · Member deactivated',
+      'user.status_changed': 'User · Status changed',
+      'job.monitoring_run': 'Job · Monitoring run',
+      'job.ssl_run': 'Job · TLS run',
+      'job.notifications_run': 'Job · Alert sweep',
+      'notification.test_sent': 'Alert · Test sent',
+      'report.exported': 'Report · Exported',
+    };
+    if (labels[action]) return labels[action];
+    return action
+      .replace(/[._]/g, ' ')
+      .replace(/\b\w/g, (letter) => letter.toUpperCase());
   }
 
   metadataSummary(metadata: Record<string, unknown>): string {

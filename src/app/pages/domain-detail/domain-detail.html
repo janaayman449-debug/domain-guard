@@ -1,11 +1,11 @@
 <div class="dg-page">
   @if (domain(); as d) {
     <div class="dg-page-header">
-      <div><a routerLink="/app/domains" class="muted mono" style="font-size:.8rem">← DOMAIN REGISTRY</a><h1 class="dg-page-title mono" style="margin-top:.2rem">{{ d.name }}</h1><p class="dg-page-sub mono" style="font-size:.82rem">Asset profile, live RDAP history, TLS certificate intelligence, and renewal context from MongoDB.</p></div>
+      <div><a routerLink="/app/domains" class="muted mono small">← DOMAIN REGISTRY</a><span class="dg-eyebrow stack">Domain asset</span><h1 class="dg-page-title">{{ d.name }}</h1><p class="dg-page-sub">Asset profile, live RDAP history, TLS certificate intelligence, and renewal context.</p></div>
       <div class="dg-toolbar">
-        <a class="dg-btn sm" routerLink="/app/monitoring">LIVE MONITORING</a>
-        <button class="dg-btn" (click)="checkSsl()" [disabled]="sslChecking()">{{ sslChecking() ? 'TLS SCANNING…' : 'SCAN TLS' }}</button>
-        <button class="dg-btn primary" (click)="check()" [disabled]="checking()">{{ checking() ? 'SCANNING…' : 'SCAN RDAP' }}</button>
+        <a class="dg-btn sm" routerLink="/app/monitoring">Live Monitoring</a>
+        <button class="dg-btn" (click)="checkSsl()" [disabled]="sslChecking()">{{ sslChecking() ? 'TLS Scanning…' : 'Scan TLS' }}</button>
+        <button class="dg-btn primary" (click)="check()" [disabled]="checking()">{{ checking() ? 'Scanning…' : 'Scan RDAP' }}</button>
       </div>
     </div>
     <div class="grid">
@@ -40,7 +40,7 @@
             <div style="grid-column:1/-1"><span>Error Code</span><div class="mono">{{ d.lastSslErrorCode }}</div></div>
           }
         </div>
-        <div class="dg-toolbar" style="margin-top:.8rem">
+        <div class="dg-toolbar mt-md">
           <button class="dg-btn primary" (click)="checkSsl()" [disabled]="sslChecking()">{{ sslChecking() ? 'CHECKING…' : 'RUN TLS CHECK' }}</button>
         </div>
       </section>

@@ -1,12 +1,34 @@
 <div class="dg-page">
   <div class="dg-page-header">
-    <div><h1 class="dg-page-title">System Overview</h1><p class="dg-page-sub mono" style="font-size:.82rem">AGENCY COMMAND CENTER // portfolio health, renewal risk, and monitoring signals.</p></div>
-    <div class="dg-toolbar"><a class="dg-btn sm" routerLink="/app/domains">DOMAIN REGISTRY</a><a class="dg-btn sm primary" routerLink="/app/monitoring">RUN MONITORING</a></div>
+    <div><span class="dg-eyebrow">Agency command center</span><h1 class="dg-page-title">System Overview</h1><p class="dg-page-sub">Portfolio health, renewal risk, and monitoring signals across every client portfolio.</p></div>
+    <div class="dg-toolbar"><a class="dg-btn sm" routerLink="/app/domains">Domain Registry</a><a class="dg-btn sm primary" routerLink="/app/monitoring">Run Monitoring</a></div>
   </div>
+
+  <section class="dg-card cyber-panel intel-home-card">
+    <div class="intel-home-copy">
+      <span class="mono intel-home-kicker">DOMAIN INTELLIGENCE</span>
+      <h2 class="display">Scan for lookalike domains</h2>
+      <p>Generate typo, homoglyph, keyword, and TLD variants, then verify each candidate with live RDAP and TLS. Results are persisted and can be compared with previous scans.</p>
+    </div>
+    <div class="intel-home-form">
+      <dg-intelligence-search [compact]="true" (scan)="onIntelligenceScan($event)"></dg-intelligence-search>
+      @if (recentScans().length) {
+        <div class="intel-home-recent">
+          <span class="mono">RECENT SCANS</span>
+          @for (scan of recentScans(); track scan.id) {
+            <button type="button" class="intel-home-scan" (click)="openIntelligenceScan(scan)">
+              <strong>{{ scan.domain }}</strong>
+              <small>{{ scan.counts.candidates }} candidates &middot; {{ scan.counts.highRisk }} high risk &middot; {{ scan.status }}</small>
+            </button>
+          }
+        </div>
+      }
+    </div>
+  </section>
 
   <div class="command-top">
     <section class="dg-card cyber-panel feature-panel scanline-sweep">
-      <div class="feature-head mono"><span class="sys-online" style="font-size:.68rem">Live Feed</span><span>DOMAIN NETWORK OVERVIEW</span></div>
+      <div class="feature-head mono"><span class="sys-online" style="font-size:.68rem">Monitoring Feed</span><span>DOMAIN NETWORK OVERVIEW</span></div>
       <div class="feature-body">
         <div class="net-stats">
           <div class="net-main"><div class="net-val display neon-text">{{ domains().length }}</div><div class="mono muted">ASSETS TRACKED</div></div>
@@ -26,8 +48,8 @@
       <dg-stat-card label="Total Clients" [value]="clients().length" icon="◉" />
       <dg-stat-card label="Expiring Soon" [value]="expiringSoon().length" icon="◔" accent="var(--warning)" />
       <dg-stat-card label="Expired Domains" [value]="expired().length" icon="◍" accent="var(--danger)" />
-      <dg-stat-card label="TLS At Risk" [value]="sslAtRisk().length" icon="🔒" accent="var(--danger)" />
-      <dg-stat-card label="TLS Expiring" [value]="sslExpiring().length" icon="⏳" accent="var(--warning)" />
+      <dg-stat-card label="TLS At Risk" [value]="sslAtRisk().length" icon="◈" accent="var(--danger)" />
+      <dg-stat-card label="TLS Expiring" [value]="sslExpiring().length" icon="◷" accent="var(--warning)" />
       <dg-stat-card label="Unknown Expiration" [value]="unknown().length" icon="?" accent="var(--neon-2)" />
       <dg-stat-card label="Unread Alerts" [value]="unread()" icon="◌" />
     </div>

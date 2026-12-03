@@ -15,6 +15,11 @@ export type NotificationType =
   | 'ssl-expired'
   | 'ssl-invalid'
   | 'ssl-unreachable'
+  | 'intelligence-registered'
+  | 'intelligence-high-risk'
+  | 'intelligence-registration-change'
+  | 'intelligence-expiry'
+  | 'intelligence-tls-expiry'
   | 'system';
 
 export interface User {

@@ -280,6 +280,110 @@ Response `201`:
 
 Limits: 1000 rows and 900 KB CSV text. Existing domains are matched by workspace + normalized name; existing clients by ID, email, then name/company. Imported manual dates are `manual`/`unverified`.
 
+## Domain Intelligence
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| POST | `/intelligence/scan` | owner/staff | Queue a lookalike-domain scan (returns `202`) |
+| GET | `/intelligence/scans` | JWT | Paginated scan history; filters `status`, `domain`, `q` |
+| GET | `/intelligence/scans/:id` | JWT | Scan + original-domain report |
+| POST | `/intelligence/scans/:id/rescan` | owner/staff | Queue a fresh scan from a previous one |
+| GET | `/intelligence/scans/:id/candidates` | JWT | Paginated candidate report; `filter`, `q`, `page`, `limit` |
+| GET | `/intelligence/candidates/:id` | JWT | Candidate detection, RDAP, TLS and risk evidence |
+
+Start a scan:
+
+```json
+{
+  "domain": "example.com",
+  "maxCandidates": 30,
+  "includeTls": true
+}
+```
+
+Response `202`:
+
+```json
+{
+  "success": true,
+  "data": {
+    "scan": {
+      "id": "...",
+      "domain": "example.com",
+      "status": "queued",
+      "progress": { "total": 31, "completed": 0, "rdapCompleted": 0, "tlsCompleted": 0 },
+      "counts": { "candidates": 30, "registered": 0, "unregistered": 0, "highRisk": 0, "suspicious": 0, "unknown": 0 },
+      "options": { "maxCandidates": 30, "includeTls": true }
+    },
+    "duplicate": false
+  }
+}
+```
+
+If the same workspace already has a queued/running scan for the same domain, the API returns `200` with the existing scan and `"duplicate": true` instead of starting another. Stale running scans are marked failed after `INTELLIGENCE_SCAN_STALE_MS`.
+
+Scan statuses: `queued`, `running`, `completed`, `partial`, `failed`. Poll `GET /intelligence/scans/:id` until a terminal status, then load candidates. `progress.completed` and `progress.total` include the original-domain lookup; `rdapCompleted` and `tlsCompleted` expose the verification phases.
+
+Candidate filters: `registered`, `unregistered`, `high-similarity`, `high-risk`, `suspicious`.
+
+Candidate records include:
+
+- `domain` (ASCII/Punycode) and `unicodeDomain` for display
+- `similarityScore` and `similarityBand` (`High`/`Medium`/`Low`)
+- `techniques` and `detectionReasons`
+- `registrationStatus`: `Registered`, `Unregistered`, `Unknown`, `Unsupported TLD`, `Rate Limited` or `Lookup Failed`
+- RDAP `registrar`, `creationDate`, `expirationDate`, `daysRemaining`, raw `rdap.status`, `rdap.errorCode`, `rdap.message`
+- TLS `tls.status`, issuer, expiry, authorization and error evidence
+- `risk.level` (`Low`/`Medium`/`High`/`Unknown`), `risk.score`, `risk.reasons`, `risk.evidence` and `risk.classification`
+
+Creation and expiration dates come from RDAP `registration` and `expiration` events. If the registry does not publish an event, the field stays `null`; it is never inferred.
+
+TLS checks resolve the target hostname and reject loopback, private, link-local, CGNAT, multicast and cloud metadata addresses before connecting (`SSL_BLOCKED_ADDRESS`). A scan can never reach internal services through DNS rebinding.
+
+A definitive RDAP `DOMAIN_NOT_FOUND` is the only path to `Unregistered`. Timeouts, rate limits, unsupported TLDs and upstream errors remain `Unknown`/`Rate Limited`/`Unsupported TLD`/`Lookup Failed`; they are never treated as proof that a domain is available, and no expiration date is invented.
+
+Risk classification distinguishes `Potential Lookalike`, `Suspicious`, `Registered`, `Unregistered`, `Unknown` and `No Evidence of Malicious Activity` (low-risk evidence). Registration, similarity or a valid certificate alone cannot produce a `High` risk result.
+
+Intelligence notifications use the existing notification store and delivery pipeline. Unique keys prevent duplicate alerts. If SMTP or WhatsApp is not configured, the delivery status remains `not_configured` and is never reported as sent.
+
+Intelligence endpoints use a dedicated rate limit (`INTELLIGENCE_RATE_LIMIT_MAX`). Candidate generation, concurrency, timeouts, caching, TLD/keyword lists and TLS analysis are configurable through the `INTELLIGENCE_*` variables in `server/.env.example`.
+
+Super admins can inspect platform scans through:
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/admin/intelligence/scans` | Paginated cross-workspace scans; optional `workspaceId` |
+| GET | `/admin/intelligence/scans/:id` | Any scan by id |
+| GET | `/admin/intelligence/scans/:id/candidates` | Candidate evidence for any scan; `filter`, `q`, `page`, `limit` |
+
+## Public domain tools
+
+These endpoints back the Domain Search and Lookalike Scanner panels on the public landing page. They require no authentication and never expose workspace, client or scan-history data.
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| GET | `/public/domain-lookup?domain=example.com` | none | Live RDAP registration facts |
+| POST | `/public/intelligence/scan` | none | Starts an ephemeral lookalike scan (`202`) |
+| GET | `/public/intelligence/scans/:id` | none | Polls that scan; returns candidate evidence |
+
+Domain Search reuses the same IANA-bootstrap RDAP verifier as the authenticated product. The response contains `domain`, `unicodeDomain`, `registrationStatus`, `verificationStatus`, `verified`, `registrar`, `creationDate`, `expirationDate`, `daysRemaining`, `domainStatuses` (raw RDAP status values), `rdapStatus`, `rdapMessage`, `checkedAt` and `rdapUrl`. When RDAP cannot confirm the registration, `verified` is `false`, `expirationDate` is `null` and the message states why. Nothing is inferred.
+
+Lookalike scans reuse the existing candidate generator, RDAP verifier, TLS handshake and risk engine. Request body:
+
+```json
+{
+  "domain": "example.com",
+  "maxCandidates": 12,
+  "includeTls": true
+}
+```
+
+`maxCandidates` is clamped to `PUBLIC_INTELLIGENCE_MAX_CANDIDATES` (default 12, hard cap 20). The scan runs in the background and returns `202` with `data.scan.id`, a random UUID. Poll `GET /public/intelligence/scans/:id` until `status` is `completed`, `partial` or `failed`; the response includes `scan` plus a `candidates` array with detection reasons, RDAP registration/registrar/expiration, TLS status and expiry, and the transparent `risk` assessment. TLS checks for candidates are capped by `PUBLIC_INTELLIGENCE_TLS_CHECK_LIMIT` and always run through the SSRF-hardened resolver.
+
+Public scans are **ephemeral**: they are held in memory for `PUBLIC_INTELLIGENCE_JOB_TTL_MS` (default 15 minutes), are not written to `IntelligenceScan`/`IntelligenceCandidate`, never appear in workspace history, and expire automatically. A random UUID is the only access path; unknown or expired ids return `404`. Up to `PUBLIC_INTELLIGENCE_MAX_ACTIVE_JOBS` scans may run at once; beyond that the API returns `503 PUBLIC_SCANNER_BUSY`.
+
+Rate limits are separate from authenticated traffic: `PUBLIC_LOOKUP_RATE_LIMIT_MAX` (default 40 per window) for domain lookup and `PUBLIC_SCAN_RATE_LIMIT_MAX` (default 8 per window) for scans. Public scans never create notifications or audit entries and cannot read agency data.
+
 ## Monitoring
 
 | Method | Path | Auth | Description |
@@ -453,7 +557,7 @@ Super admins need `X-Workspace-Id`.
 
 ## Error codes
 
-`NOT_AUTHENTICATED`, `INVALID_TOKEN`, `INACTIVE_ACCOUNT`, `NO_WORKSPACE`, `WORKSPACE_MISSING`, `WORKSPACE_SUSPENDED`, `WORKSPACE_REQUIRED`, `FORBIDDEN`, `VALIDATION_ERROR`, `INVALID_IDENTIFIER`, `DUPLICATE_VALUE`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `CURRENT_PASSWORD_INCORRECT`, `PASSWORD_UNCHANGED`, `CLIENT_HAS_DOMAINS`, `INVALID_RENEWAL_TRANSITION`, `NEW_EXPIRY_REQUIRED`, `INVALID_NEW_EXPIRY`, `RATE_LIMITED`, `AUTH_RATE_LIMITED`, `MONITORING_RATE_LIMITED`, RDAP and SSL codes above, `EMPTY_IMPORT`, `IMPORT_TOO_LARGE`, `CLIENT_REQUIRED`, `SHARE_UNAVAILABLE`, `SHARE_NOT_FOUND`, `CLIENT_NOT_FOUND`, `INTERNAL_ERROR`.
+`NOT_AUTHENTICATED`, `INVALID_TOKEN`, `INACTIVE_ACCOUNT`, `NO_WORKSPACE`, `WORKSPACE_MISSING`, `WORKSPACE_SUSPENDED`, `WORKSPACE_REQUIRED`, `FORBIDDEN`, `VALIDATION_ERROR`, `INVALID_IDENTIFIER`, `DUPLICATE_VALUE`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `CURRENT_PASSWORD_INCORRECT`, `PASSWORD_UNCHANGED`, `CLIENT_HAS_DOMAINS`, `INVALID_RENEWAL_TRANSITION`, `NEW_EXPIRY_REQUIRED`, `INVALID_NEW_EXPIRY`, `RATE_LIMITED`, `AUTH_RATE_LIMITED`, `MONITORING_RATE_LIMITED`, `INTELLIGENCE_RATE_LIMITED`, RDAP and SSL codes above, `EMPTY_IMPORT`, `IMPORT_TOO_LARGE`, `CLIENT_REQUIRED`, `SHARE_UNAVAILABLE`, `SHARE_NOT_FOUND`, `CLIENT_NOT_FOUND`, `INTERNAL_ERROR`.
 
 ## OpenAPI and Postman
 

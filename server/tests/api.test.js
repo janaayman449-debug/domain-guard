@@ -791,3 +791,155 @@ describe('bulk import, client sharing and audit logs', () => {
     assert.ok(actions.body.data.actions.includes('client.share_created'));
   });
 });
+
+describe('security regressions', () => {
+  it('never lets a tenant widen audit-log scope with a forged workspaceId', async () => {
+    const seeded = await request(app)
+      .post('/api/clients')
+      .set('Authorization', `Bearer ${secondToken}`)
+      .send({ name: 'Audit Seed', company: 'Workspace Two Audit' });
+    assert.equal(seeded.status, 201, JSON.stringify(seeded.body));
+
+    const forged = await request(app)
+      .get(`/api/audit-logs?workspaceId=${workspace1.id}&limit=200`)
+      .set('Authorization', `Bearer ${secondToken}`);
+    assert.equal(forged.status, 200);
+    assert.ok(forged.body.data.logs.length >= 1);
+    assert.ok(forged.body.data.logs.every((log) => log.workspaceId === workspace2.id));
+  });
+
+  it('neutralizes spreadsheet formulas in exported CSV cells', async () => {
+    const formulaClient = await request(app)
+      .post('/api/clients')
+      .set('Authorization', `Bearer ${secondToken}`)
+      .send({ name: '=HYPERLINK("http://evil.test")', company: '=1+1' });
+    assert.equal(formulaClient.status, 201, JSON.stringify(formulaClient.body));
+    const clientId = formulaClient.body.data.client.id;
+
+    const domain = await request(app)
+      .post('/api/domains')
+      .set('Authorization', `Bearer ${secondToken}`)
+      .send({
+        name: 'formula-export.test',
+        clientId,
+        expirationDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      });
+    assert.equal(domain.status, 201, JSON.stringify(domain.body));
+
+    const { exportCsv } = require('../src/services/report.service');
+    const { csv } = await exportCsv(workspace2.id, 'domains');
+    assert.ok(csv.includes('formula-export.test'));
+    assert.ok(csv.includes("'=HYPERLINK"));
+    assert.ok(csv.includes("'=1+1"));
+    assert.ok(!csv.includes(',=HYPERLINK'));
+    assert.ok(!csv.includes(',=1+1'));
+  });
+
+  it('disables public client shares while a workspace is suspended', async () => {
+    const client = await request(app)
+      .post('/api/clients')
+      .set('Authorization', `Bearer ${secondToken}`)
+      .send({ name: 'Suspended Share', company: 'Suspended Share Co' });
+    assert.equal(client.status, 201, JSON.stringify(client.body));
+    const clientId = client.body.data.client.id;
+
+    const created = await request(app)
+      .post(`/api/shares/clients/${clientId}`)
+      .set('Authorization', `Bearer ${secondToken}`)
+      .send({ expiresInDays: 7 });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const token = created.body.data.share.token;
+
+    const before = await request(app).get(`/api/public/shares/${token}`);
+    assert.equal(before.status, 200);
+
+    const suspend = await request(app)
+      .patch(`/api/admin/workspaces/${workspace2.id}/status`)
+      .set('Authorization', `Bearer ${superToken}`)
+      .send({ status: 'Suspended' });
+    assert.equal(suspend.status, 200, JSON.stringify(suspend.body));
+
+    try {
+      const blocked = await request(app).get(`/api/public/shares/${token}`);
+      assert.equal(blocked.status, 404);
+      assert.equal(blocked.body.error.code, 'SHARE_UNAVAILABLE');
+    } finally {
+      const resume = await request(app)
+        .patch(`/api/admin/workspaces/${workspace2.id}/status`)
+        .set('Authorization', `Bearer ${superToken}`)
+        .send({ status: 'Active' });
+      assert.equal(resume.status, 200, JSON.stringify(resume.body));
+    }
+
+    const after = await request(app).get(`/api/public/shares/${token}`);
+    assert.equal(after.status, 200);
+  });
+
+  it('cascades client deletion across checks, renewals and shares', async () => {
+    const User = require('../src/models/User');
+    const Domain = require('../src/models/Domain');
+    const Client = require('../src/models/Client');
+    const MonitoringCheck = require('../src/models/MonitoringCheck');
+    const SslCheck = require('../src/models/SslCheck');
+    const RenewalRecord = require('../src/models/RenewalRecord');
+    const ClientShare = require('../src/models/ClientShare');
+
+    const owner = await User.findOne({ email: 'owner2@test.local' });
+    const client = await request(app)
+      .post('/api/clients')
+      .set('Authorization', `Bearer ${secondToken}`)
+      .send({ name: 'Cascade Client', company: 'Cascade Co' });
+    assert.equal(client.status, 201, JSON.stringify(client.body));
+    const clientId = client.body.data.client.id;
+
+    const domain = await request(app)
+      .post('/api/domains')
+      .set('Authorization', `Bearer ${secondToken}`)
+      .send({
+        name: 'cascade-delete.test',
+        clientId,
+        expirationDate: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
+      });
+    assert.equal(domain.status, 201, JSON.stringify(domain.body));
+    const domainId = domain.body.data.domain.id;
+
+    const share = await request(app)
+      .post(`/api/shares/clients/${clientId}`)
+      .set('Authorization', `Bearer ${secondToken}`)
+      .send({ expiresInDays: 7 });
+    assert.equal(share.status, 201, JSON.stringify(share.body));
+
+    await MonitoringCheck.create({
+      workspaceId: workspace2.id,
+      domainId,
+      outcome: 'success',
+      confidence: 'verified',
+    });
+    await SslCheck.create({
+      workspaceId: workspace2.id,
+      domainId,
+      outcome: 'valid',
+      status: 'Valid',
+    });
+    await RenewalRecord.create({
+      workspaceId: workspace2.id,
+      domainId,
+      toStatus: 'Upcoming',
+      actorId: owner._id,
+      actorName: owner.name,
+    });
+
+    const deleted = await request(app)
+      .delete(`/api/clients/${clientId}?cascade=true`)
+      .set('Authorization', `Bearer ${secondToken}`);
+    assert.equal(deleted.status, 200, JSON.stringify(deleted.body));
+    assert.equal(deleted.body.data.deletedDomains, 1);
+
+    assert.equal(await Domain.countDocuments({ workspaceId: workspace2.id, clientId }), 0);
+    assert.equal(await Client.countDocuments({ _id: clientId }), 0);
+    assert.equal(await ClientShare.countDocuments({ workspaceId: workspace2.id, clientId }), 0);
+    assert.equal(await MonitoringCheck.countDocuments({ workspaceId: workspace2.id, domainId }), 0);
+    assert.equal(await SslCheck.countDocuments({ workspaceId: workspace2.id, domainId }), 0);
+    assert.equal(await RenewalRecord.countDocuments({ workspaceId: workspace2.id, domainId }), 0);
+  });
+});

@@ -1,9 +1,15 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
 import { DataService } from '../../core/data.service';
 import { formatDateTime } from '../../core/utils';
 import { ToastService } from '../../core/toast.service';
+
+interface AlertSettings {
+  whatsappNumber: string;
+  emailNotificationsEnabled: boolean;
+  whatsappNotificationsEnabled: boolean;
+}
 
 @Component({
   standalone: true,
@@ -14,33 +20,32 @@ import { ToastService } from '../../core/toast.service';
 export class SettingsPageComponent {
   profile = { name: '', email: '' };
   pw = { current: '', next: '', confirm: '' };
-  alerts = {
-    whatsappNumber: '',
-    emailNotificationsEnabled: true,
-    whatsappNotificationsEnabled: true,
-  };
   show = signal(false);
   savingProfile = signal(false);
   savingPassword = signal(false);
   savingAlerts = signal(false);
   sendingTest = signal(false);
   workspace = computed(() => this.data.workspace() || this.auth.workspace());
+  alerts = linkedSignal(() => {
+    const ws = this.workspace();
+    return {
+      whatsappNumber: ws?.whatsappNumber || '',
+      emailNotificationsEnabled: ws?.emailNotificationsEnabled !== false,
+      whatsappNotificationsEnabled: ws?.whatsappNotificationsEnabled !== false,
+    };
+  });
   canManageAlerts = computed(() => this.auth.hasRole('agency_owner'));
   constructor(public auth: AuthService, public data: DataService, private toast: ToastService) {
     const u = this.auth.user();
     if (u) this.profile = { name: u.name, email: u.email };
-    const workspace = this.workspace();
-    if (workspace) {
-      this.alerts = {
-        whatsappNumber: workspace.whatsappNumber || '',
-        emailNotificationsEnabled: workspace.emailNotificationsEnabled !== false,
-        whatsappNotificationsEnabled: workspace.whatsappNotificationsEnabled !== false,
-      };
-    }
+  }
+  patchAlerts(patch: Partial<AlertSettings>): void {
+    this.alerts.update((current) => ({ ...current, ...patch }));
   }
   fmtDT = formatDateTime;
   async saveAlerts(){
-    const number = this.alerts.whatsappNumber.trim();
+    const current = this.alerts();
+    const number = current.whatsappNumber.trim();
     if (number && !/^\+?[1-9]\d{7,14}$/.test(number.replace(/[\s().-]/g, ''))) {
       this.toast.error('Alert settings not saved', 'Use an international WhatsApp number, for example +201234567890.');
       return;
@@ -49,8 +54,8 @@ export class SettingsPageComponent {
     try {
       await this.data.updateWorkspaceSettings({
         whatsappNumber: number,
-        emailNotificationsEnabled: this.alerts.emailNotificationsEnabled,
-        whatsappNotificationsEnabled: this.alerts.whatsappNotificationsEnabled,
+        emailNotificationsEnabled: current.emailNotificationsEnabled,
+        whatsappNotificationsEnabled: current.whatsappNotificationsEnabled,
       });
       this.toast.success('Alert settings saved', 'Notification channel preferences were saved to the workspace.');
     } catch (error) {
@@ -75,7 +80,7 @@ export class SettingsPageComponent {
       } else if (result.emailStatus === 'sent' || result.whatsappStatus === 'sent') {
         this.toast.info('Test alert partially delivered', `${summary} The alert is saved in the Alerts Center.`);
       } else {
-        this.toast.info('Test alert saved in-app', `${summary} Configure SMTP or WhatsApp Cloud API credentials on the API to enable delivery.`);
+        this.toast.info('Test alert saved in-app', `${summary} Ask your platform administrator to enable email or WhatsApp delivery.`);
       }
     } catch (error) {
       this.toast.error('Test alert failed', error instanceof Error ? error.message : 'The request failed.');

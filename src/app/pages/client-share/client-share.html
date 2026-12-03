@@ -29,7 +29,7 @@
       <div class="dg-card share-panel">
         <div class="share-panel-head">
           <h2>Domain Portfolio</h2>
-          <span class="muted small mono">LIVE WORKSPACE DATA · REFRESH TO UPDATE</span>
+          <span class="muted small mono">CURRENT WORKSPACE DATA · REFRESH TO UPDATE</span>
         </div>
         <div class="dg-table-wrap">
           <table class="dg-table" style="min-width:780px">
@@ -37,7 +37,7 @@
             <tbody>
               @for (domain of view.domains; track domain.name) {
                 <tr>
-                  <td class="mono" style="font-weight:600">{{ domain.name }}</td>
+                  <td class="mono strong">{{ domain.name }}</td>
                   <td>{{ domain.registrar || '—' }}</td>
                   <td>
                     <div>{{ fmt(domain.expirationDate) }}</div>

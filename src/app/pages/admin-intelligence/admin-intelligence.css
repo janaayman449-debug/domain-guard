@@ -1,0 +1,79 @@
+.admin-intel-sub {
+  margin-top: 0.2rem;
+  font-size: 0.68rem;
+  color: var(--text-dim, #8A8A94);
+  letter-spacing: 0.03em;
+}
+
+.scan-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 0.68rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.scan-status.queued,
+.scan-status.running {
+  color: var(--accent-2);
+  border-color: rgba(255, 53, 77, 0.45);
+}
+.scan-status.completed {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.45);
+}
+.scan-status.partial {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.45);
+}
+.scan-status.failed {
+  color: #ffa3ad;
+  border-color: rgba(255, 53, 77, 0.45);
+}
+
+.admin-intel-state,
+.admin-intel-error {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1.1rem;
+  margin-bottom: 1rem;
+}
+.admin-intel-error {
+  flex-wrap: wrap;
+  border-color: rgba(255, 53, 77, 0.4);
+}
+.admin-intel-error strong {
+  color: #ffa3ad;
+}
+
+.admin-intel-spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 53, 77, 0.25);
+  border-top-color: var(--neon-2);
+  animation: admin-intel-spin 0.8s linear infinite;
+}
+
+.admin-intel-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.8rem 0.2rem 0;
+}
+.admin-intel-pagination > div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+@keyframes admin-intel-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

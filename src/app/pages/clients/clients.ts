@@ -28,7 +28,7 @@ export class ClientsPageComponent {
     if (this.hasDomains()==='without' && n>0) return false;
     return true;
   }));
-  constructor(private auth: AuthService, private data: DataService, private toast: ToastService) {}
+  constructor(public auth: AuthService, private data: DataService, private toast: ToastService) {}
   fmt = formatDate; fmtDT = formatDateTime;
   domainCount(id: string) { return this.data.domains().filter(d => d.clientId === id).length; }
   domainsFor(id: string) { return this.data.domains().filter(d => d.clientId === id); }
@@ -93,7 +93,7 @@ export class ClientsPageComponent {
           phone: this.form.phone || '',
           notes: this.form.notes || '',
         });
-        this.toast.success('Client updated', 'Changes were saved to MongoDB.');
+        this.toast.success('Client updated', 'Changes were saved to your workspace.');
       } else {
         await this.data.addClient({
           name: this.form.name,

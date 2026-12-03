@@ -1,5 +1,5 @@
 const express = require('express');
-const { body, param } = require('express-validator');
+const { body, param, query } = require('express-validator');
 const controller = require('../controllers/admin.controller');
 const auditController = require('../controllers/audit.controller');
 const validate = require('../middleware/validate');
@@ -24,6 +24,36 @@ router.patch(
 );
 
 router.get('/domains', controller.domains);
+router.get(
+  '/intelligence/scans',
+  query('page').optional().isInt({ min: 1 }),
+  query('limit').optional().isInt({ min: 1, max: 100 }),
+  query('workspaceId').optional().isMongoId(),
+  validate,
+  controller.intelligenceScans,
+);
+router.get(
+  '/intelligence/scans/:id',
+  param('id').isMongoId(),
+  validate,
+  controller.intelligenceScan,
+);
+router.get(
+  '/intelligence/scans/:id/candidates',
+  param('id').isMongoId(),
+  query('page').optional().isInt({ min: 1 }),
+  query('limit').optional().isInt({ min: 1, max: 100 }),
+  query('filter').optional().isIn([
+    'registered',
+    'unregistered',
+    'high-similarity',
+    'high-risk',
+    'suspicious',
+  ]),
+  query('q').optional().isString().isLength({ max: 253 }),
+  validate,
+  controller.intelligenceCandidates,
+);
 router.get('/users', controller.users);
 router.get('/audit-logs', auditController.adminList);
 router.get('/audit-actions', auditController.actions);

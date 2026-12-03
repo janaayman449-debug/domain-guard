@@ -96,12 +96,12 @@ export class ReportsPageComponent implements OnInit {
     const values = this.report() === 'ssl'
       ? labels.map((status) => this.domains().filter((domain) => domain.sslStatus === status).length)
       : labels.map((key) => source[key] || 0);
-    return { type:'bar', data:{ labels, datasets:[{ label:'Domains', data:values, backgroundColor:'rgba(94,234,212,.34)', borderColor:'rgba(94,234,212,.8)', borderWidth:1, borderRadius:8 }]}, options:{ plugins:{legend:{display:false}} } };
+    return { type:'bar', data:{ labels, datasets:[{ label:'Domains', data:values, backgroundColor:'rgba(225,29,53,.34)', borderColor:'rgba(255,53,77,.85)', borderWidth:1, borderRadius:8 }]}, options:{ plugins:{legend:{display:false}} } };
   });
   timelineChart = computed<ChartConfiguration<'doughnut'>>(() => {
     const d = this.domains();
     const now = Date.now();
     const bucket = (min:number,max:number) => d.filter(x=>{ if(!x.expirationDate) return false; const days=(new Date(x.expirationDate).getTime()-now)/86400000; return days>=min && days<max; }).length;
-    return { type:'doughnut', data:{ labels:['Expired','0-7 days','8-30 days','31-90 days','90+ / Unknown'], datasets:[{ data:[d.filter(x=>x.domainStatus==='Expired').length,bucket(0,8),bucket(8,31),bucket(31,91),d.filter(x=>{ if(!x.expirationDate) return true; return (new Date(x.expirationDate).getTime()-now)/86400000>=91; }).length], backgroundColor:['rgba(251,113,133,.72)','rgba(251,146,60,.75)','rgba(251,191,36,.7)','rgba(56,189,248,.62)','rgba(167,139,250,.55)'], borderColor:'#0b0f20', borderWidth:3 }]}, options:{ cutout:'60%' } };
+    return { type:'doughnut', data:{ labels:['Expired','0-7 days','8-30 days','31-90 days','90+ / Unknown'], datasets:[{ data:[d.filter(x=>x.domainStatus==='Expired').length,bucket(0,8),bucket(8,31),bucket(31,91),d.filter(x=>{ if(!x.expirationDate) return true; return (new Date(x.expirationDate).getTime()-now)/86400000>=91; }).length], backgroundColor:['rgba(255,53,77,.75)','rgba(251,146,60,.75)','rgba(251,191,36,.7)','rgba(161,161,170,.6)','rgba(82,82,91,.6)'], borderColor:'#121217', borderWidth:3 }]}, options:{ cutout:'60%' } };
   });
 }

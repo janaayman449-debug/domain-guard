@@ -23,8 +23,35 @@ const NOTIFICATION_TYPES = [
   'ssl_expired',
   'ssl_invalid',
   'ssl_unreachable',
+  'intelligence_registered',
+  'intelligence_high_risk',
+  'intelligence_registration_change',
+  'intelligence_expiry',
+  'intelligence_tls_expiry',
   'system',
 ];
+
+const INTELLIGENCE_SCAN_STATUSES = ['queued', 'running', 'completed', 'partial', 'failed'];
+const INTELLIGENCE_REGISTRATION_STATUSES = [
+  'Registered',
+  'Unregistered',
+  'Unknown',
+  'Unsupported TLD',
+  'Rate Limited',
+  'Lookup Failed',
+];
+const INTELLIGENCE_RISK_LEVELS = ['Low', 'Medium', 'High', 'Unknown'];
+const INTELLIGENCE_TECHNIQUES = [
+  'substitution',
+  'omission',
+  'addition',
+  'transposition',
+  'homoglyph',
+  'tld-variation',
+  'keyword',
+  'hyphenation',
+];
+const INTELLIGENCE_SIMILARITY_BANDS = ['High', 'Medium', 'Low'];
 const EMAIL_STATUSES = ['pending', 'sent', 'failed', 'not_configured'];
 const WHATSAPP_STATUSES = ['pending', 'sent', 'failed', 'not_configured'];
 const AUDIT_ACTIONS = [
@@ -54,6 +81,9 @@ const AUDIT_ACTIONS = [
   'job.notifications_run',
   'notification.test_sent',
   'report.exported',
+  'intelligence.scan_started',
+  'intelligence.scan_completed',
+  'intelligence.rescan_requested',
 ];
 
 const RENEWAL_TRANSITIONS = Object.freeze({
@@ -80,4 +110,9 @@ module.exports = {
   WHATSAPP_STATUSES,
   AUDIT_ACTIONS,
   RENEWAL_TRANSITIONS,
+  INTELLIGENCE_SCAN_STATUSES,
+  INTELLIGENCE_REGISTRATION_STATUSES,
+  INTELLIGENCE_RISK_LEVELS,
+  INTELLIGENCE_TECHNIQUES,
+  INTELLIGENCE_SIMILARITY_BANDS,
 };

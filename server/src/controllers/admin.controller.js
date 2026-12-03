@@ -1,6 +1,7 @@
 const asyncHandler = require('../utils/asyncHandler');
 const { success } = require('../utils/apiResponse');
 const adminService = require('../services/admin.service');
+const intelligenceScanService = require('../services/intelligence/scan.service');
 const audit = require('../services/audit.service');
 const { runMonitoringJob } = require('../jobs/monitoring.job');
 const { runNotificationJob } = require('../jobs/notification.job');
@@ -51,6 +52,30 @@ exports.setUserStatus = asyncHandler(async (req, res) => {
     metadata: { status: user.status },
   });
   return success(res, { user });
+});
+
+exports.intelligenceScans = asyncHandler(async (req, res) => {
+  const result = await intelligenceScanService.listScans(null, req.query, {
+    workspaceId: req.query.workspaceId,
+  });
+  return success(res, { scans: result.scans }, 200, result.meta);
+});
+
+exports.intelligenceScan = asyncHandler(async (req, res) => {
+  const scan = await intelligenceScanService.getScan(null, req.params.id);
+  return success(res, { scan: intelligenceScanService.scanDto(scan) });
+});
+
+exports.intelligenceCandidates = asyncHandler(async (req, res) => {
+  // Admins read platform-wide scans, so resolve the owning workspace from the
+  // scan itself and reuse the existing workspace-scoped candidate query.
+  const scan = await intelligenceScanService.getScan(null, req.params.id);
+  const result = await intelligenceScanService.listCandidates(
+    scan.workspaceId,
+    req.params.id,
+    req.query,
+  );
+  return success(res, { candidates: result.candidates }, 200, result.meta);
 });
 
 exports.health = asyncHandler(async (_req, res) => success(res, await adminService.systemHealth()));

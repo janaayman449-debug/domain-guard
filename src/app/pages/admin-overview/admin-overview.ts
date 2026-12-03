@@ -38,10 +38,10 @@ export class AdminOverviewPageComponent {
   });
   constructor(public data: DataService) {}
   fmtDT = formatDateTime;
-  agencyChart = computed<ChartConfiguration<'doughnut'>>(() => ({ type:'doughnut', data:{ labels:['Active','Suspended'], datasets:[{ data:[this.active().length,this.suspended().length], backgroundColor:['rgba(52,211,153,.72)','rgba(251,113,133,.72)'], borderColor:'#0b0f20', borderWidth:3 }]}, options:{cutout:'62%'} }));
+  agencyChart = computed<ChartConfiguration<'doughnut'>>(() => ({ type:'doughnut', data:{ labels:['Active','Suspended'], datasets:[{ data:[this.active().length,this.suspended().length], backgroundColor:['rgba(52,211,153,.72)','rgba(255,53,77,.75)'], borderColor:'#121217', borderWidth:3 }]}, options:{cutout:'62%'} }));
   riskChart = computed<ChartConfiguration>(() => {
     const counts = this.data.adminOverview()?.domainsByStatus || {};
     const labels = ['Active','Expiring Soon','Expired','Unknown'];
-    return { type:'bar', data:{ labels, datasets:[{ label:'Domains', data:labels.map(label=>counts[label]||0), backgroundColor:['rgba(52,211,153,.52)','rgba(251,191,36,.55)','rgba(251,113,133,.55)','rgba(167,139,250,.55)'], borderColor:['rgba(52,211,153,.8)','rgba(251,191,36,.8)','rgba(251,113,133,.8)','rgba(167,139,250,.8)'], borderWidth:1, borderRadius:8 }]}, options:{plugins:{legend:{display:false}}} };
+    return { type:'bar', data:{ labels, datasets:[{ label:'Domains', data:labels.map(label=>counts[label]||0), backgroundColor:['rgba(52,211,153,.52)','rgba(251,191,36,.55)','rgba(255,53,77,.55)','rgba(161,161,170,.5)'], borderColor:['rgba(52,211,153,.8)','rgba(251,191,36,.8)','rgba(255,53,77,.8)','rgba(161,161,170,.8)'], borderWidth:1, borderRadius:8 }]}, options:{plugins:{legend:{display:false}}} };
   });
 }

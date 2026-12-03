@@ -71,12 +71,17 @@ async function publicView(token) {
 
   const [client, workspace, domains] = await Promise.all([
     Client.findById(share.clientId).lean(),
-    require('../models/Workspace').findById(share.workspaceId).select('name ownerName email').lean(),
+    require('../models/Workspace').findById(share.workspaceId).select('name ownerName email status').lean(),
     Domain.find({ workspaceId: share.workspaceId, clientId: share.clientId })
       .sort({ expirationDate: 1, name: 1 })
       .lean(),
   ]);
-  if (!client) {
+  if (
+    !client ||
+    !workspace ||
+    workspace.status !== 'Active' ||
+    String(client.workspaceId) !== String(share.workspaceId)
+  ) {
     throw new AppError(404, 'This share link is no longer available.', { code: 'SHARE_UNAVAILABLE' });
   }
 

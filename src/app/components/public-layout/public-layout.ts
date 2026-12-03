@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 
@@ -9,4 +9,7 @@ import { AuthService } from '../../core/auth.service';
   templateUrl: './public-layout.html',
   styleUrl: './public-layout.css'
 })
-export class PublicLayoutComponent { constructor(public auth: AuthService) {} }
+export class PublicLayoutComponent {
+  menuOpen = signal(false);
+  constructor(public auth: AuthService) {}
+}

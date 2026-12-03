@@ -58,7 +58,7 @@ export class DomainsPageComponent {
           expirationDate,
           renewalNotes: this.form.renewalNotes || '',
         });
-        this.toast.success('Domain updated', 'Domain details were saved to MongoDB.');
+        this.toast.success('Domain updated', 'Domain details were saved to your workspace.');
       } else {
         await this.data.addDomain({
           name: this.form.name,

@@ -31,8 +31,12 @@ export class AuthService {
       const response = await this.api.get<ApiMeResponse>('/auth/me');
       this.applySession(response.data.user, response.data.workspace);
       await this.data.ensureLoaded(response.data.user.role);
-    } catch {
-      this.clearLocalSession();
+    } catch (error) {
+      // A network or server failure must not sign the user out; only an
+      // explicit auth rejection invalidates the stored session.
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+        this.clearLocalSession();
+      }
     }
   }
 

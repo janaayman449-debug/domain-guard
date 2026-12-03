@@ -9,11 +9,17 @@ import type {
   ApiDomainReport,
   ApiImportRowResult,
   ApiImportSummary,
+  ApiIntelligenceCandidate,
+  ApiIntelligenceScan,
+  ApiIntelligenceScanResult,
   ApiMeResponse,
+  ApiMeta,
   ApiMonitoringCheck,
   ApiMonitoringSummary,
   ApiNotification,
   ApiPlatformReport,
+  ApiPublicDomainLookup,
+  ApiPublicScanResponse,
   ApiRenewalRecord,
   ApiRenewalReport,
   ApiSslCheck,
@@ -591,6 +597,34 @@ export class DataService {
     return response.data.summary;
   }
 
+  async listAdminIntelligenceScans(
+    params: QueryParams = {},
+  ): Promise<{ scans: ApiIntelligenceScan[]; meta?: ApiMeta }> {
+    const response = await this.api.get<{ scans: ApiIntelligenceScan[] }>(
+      '/admin/intelligence/scans',
+      params,
+    );
+    return { scans: response.data.scans, meta: response.meta };
+  }
+
+  async getAdminIntelligenceScan(id: string): Promise<ApiIntelligenceScan> {
+    const response = await this.api.get<{ scan: ApiIntelligenceScan }>(
+      `/admin/intelligence/scans/${id}`,
+    );
+    return response.data.scan;
+  }
+
+  async getAdminIntelligenceCandidates(
+    scanId: string,
+    params: QueryParams = {},
+  ): Promise<{ candidates: ApiIntelligenceCandidate[]; meta?: ApiMeta }> {
+    const response = await this.api.get<{ candidates: ApiIntelligenceCandidate[] }>(
+      `/admin/intelligence/scans/${scanId}/candidates`,
+      params,
+    );
+    return { candidates: response.data.candidates, meta: response.meta };
+  }
+
   // ------------------------------------------------------------------ reports
 
   async loadReport(type: ReportType): Promise<ReportResult> {
@@ -640,6 +674,85 @@ export class DataService {
     const endpointType = type === 'renewal' ? 'renewals' : type;
     const blob = await this.api.download(`/reports/export/${endpointType}`);
     downloadBlob(`domainguard-${type}-report-${new Date().toISOString().slice(0, 10)}.csv`, blob);
+  }
+
+  // --------------------------------------------------------- domain intelligence
+
+  async startIntelligenceScan(
+    domain: string,
+    options: { maxCandidates?: number; includeTls?: boolean } = {},
+  ): Promise<ApiIntelligenceScanResult> {
+    const response = await this.api.post<ApiIntelligenceScanResult>('/intelligence/scan', {
+      domain,
+      ...options,
+    });
+    return response.data;
+  }
+
+  async listIntelligenceScans(params: QueryParams = {}): Promise<{
+    scans: ApiIntelligenceScan[];
+    meta?: ApiMeta;
+  }> {
+    const response = await this.api.get<{ scans: ApiIntelligenceScan[] }>('/intelligence/scans', params);
+    return { scans: response.data.scans || [], meta: response.meta };
+  }
+
+  async getIntelligenceScan(id: string): Promise<ApiIntelligenceScan> {
+    const response = await this.api.get<{ scan: ApiIntelligenceScan }>(`/intelligence/scans/${id}`);
+    return response.data.scan;
+  }
+
+  async getIntelligenceCandidates(
+    scanId: string,
+    params: QueryParams = {},
+  ): Promise<{ candidates: ApiIntelligenceCandidate[]; meta?: ApiMeta }> {
+    const response = await this.api.get<{ candidates: ApiIntelligenceCandidate[] }>(
+      `/intelligence/scans/${scanId}/candidates`,
+      params,
+    );
+    return { candidates: response.data.candidates || [], meta: response.meta };
+  }
+
+  async getIntelligenceCandidate(id: string): Promise<ApiIntelligenceCandidate> {
+    const response = await this.api.get<{ candidate: ApiIntelligenceCandidate }>(
+      `/intelligence/candidates/${id}`,
+    );
+    return response.data.candidate;
+  }
+
+  async rescanIntelligenceScan(id: string): Promise<ApiIntelligenceScanResult> {
+    const response = await this.api.post<ApiIntelligenceScanResult>(
+      `/intelligence/scans/${id}/rescan`,
+    );
+    return response.data;
+  }
+
+  // ------------------------------------------------------- public domain tools
+
+  async publicDomainLookup(domain: string): Promise<ApiPublicDomainLookup> {
+    const response = await this.api.get<{ lookup: ApiPublicDomainLookup }>(
+      '/public/domain-lookup',
+      { domain },
+    );
+    return response.data.lookup;
+  }
+
+  async startPublicIntelligenceScan(
+    domain: string,
+    options: { maxCandidates?: number; includeTls?: boolean } = {},
+  ): Promise<ApiIntelligenceScan> {
+    const response = await this.api.post<{ scan: ApiIntelligenceScan }>(
+      '/public/intelligence/scan',
+      { domain, ...options },
+    );
+    return response.data.scan;
+  }
+
+  async getPublicIntelligenceScan(id: string): Promise<ApiPublicScanResponse> {
+    const response = await this.api.get<ApiPublicScanResponse>(
+      `/public/intelligence/scans/${id}`,
+    );
+    return response.data;
   }
 
   // ------------------------------------------------------------------ utils

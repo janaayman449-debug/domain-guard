@@ -1,9 +1,7 @@
 .grid{display:grid;grid-template-columns:.95fr 1.05fr;gap:1rem;align-items:start}
-.panel{padding:1rem}.panel h2{margin:0 0 .8rem;font-size:1rem}
 .kv{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
 .kv span{display:block;color:var(--text-muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;margin-bottom:.15rem}
 .history{display:flex;flex-direction:column;gap:.6rem;max-height:620px;overflow:auto}
-.h-item{padding:.72rem .78rem;border:1px solid var(--border-dim);border-radius:12px;background:rgba(148,163,255,.025)}
+.h-item{padding:.72rem .78rem;border:1px solid var(--border-dim);border-radius:12px;background:rgba(255,255,255,.025)}
 .h-top{display:flex;justify-content:space-between;gap:.5rem;align-items:center;margin-bottom:.25rem}
-.small{font-size:.8rem}
 @media (max-width:980px){.grid,.kv{grid-template-columns:1fr}}

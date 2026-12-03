@@ -1,1 +1,1 @@
-.charts{display:grid;grid-template-columns:1fr 1fr;gap:1rem} .small{font-size:.8rem} @media(max-width:980px){.charts{grid-template-columns:1fr}} 
+/* Shared dashboard patterns live in src/styles.css */

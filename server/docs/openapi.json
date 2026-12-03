@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DomainGuard API",
-    "version": "1.1.0",
-    "description": "Multi-tenant domain expiry monitoring, live RDAP verification, real TLS certificate monitoring, renewal workflow, email/WhatsApp notifications, CSV import, read-only client sharing, audit logs and reports.",
+    "version": "1.2.0",
+    "description": "Multi-tenant domain expiry monitoring, live RDAP verification, real TLS certificate monitoring, lookalike-domain intelligence, renewal workflow, email/WhatsApp notifications, CSV import, read-only client sharing, audit logs and reports.",
     "contact": {
       "name": "DomainGuard"
     }
@@ -62,6 +62,12 @@
     },
     {
       "name": "Audit"
+    },
+    {
+      "name": "Intelligence"
+    },
+    {
+      "name": "Public"
     }
   ],
   "security": [
@@ -121,6 +127,24 @@
         "in": "header",
         "required": false,
         "description": "Required for super_admin access to tenant endpoints. Tenant users are always bound to the workspace in their JWT; a supplied value is ignored.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        }
+      },
+      "ScanId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        }
+      },
+      "CandidateId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
         "schema": {
           "type": "string",
           "pattern": "^[a-fA-F0-9]{24}$"
@@ -764,6 +788,480 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "IntelligenceProgress": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "completed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rdapCompleted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tlsCompleted": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "IntelligenceCounts": {
+        "type": "object",
+        "properties": {
+          "candidates": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "registered": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unregistered": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "highRisk": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "suspicious": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unknown": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "IntelligenceOriginal": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "registrationStatus": {
+            "type": "string",
+            "enum": [
+              "Registered",
+              "Unregistered",
+              "Unknown",
+              "Unsupported TLD",
+              "Rate Limited",
+              "Lookup Failed"
+            ]
+          },
+          "registrar": {
+            "type": "string"
+          },
+          "creationDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "RDAP registration event date, when the registry publishes it"
+          },
+          "expirationDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "daysRemaining": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rdapStatus": {
+            "type": "string"
+          },
+          "rdapCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "rdapMessage": {
+            "type": "string"
+          },
+          "tlsStatus": {
+            "type": "string",
+            "enum": [
+              "Valid",
+              "Expiring Soon",
+              "Expired",
+              "Invalid",
+              "Unreachable",
+              "Unknown"
+            ]
+          },
+          "tlsExpirationDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "tlsDaysRemaining": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tlsIssuer": {
+            "type": "string"
+          },
+          "tlsCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "tlsMessage": {
+            "type": "string"
+          },
+          "tlsErrorCode": {
+            "type": "string"
+          }
+        }
+      },
+      "IntelligenceRdapEvidence": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "checkedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "httpStatus": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rdapUrl": {
+            "type": "string"
+          },
+          "rdapStatuses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "IntelligenceTlsEvidence": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "Valid",
+              "Expiring Soon",
+              "Expired",
+              "Invalid",
+              "Unreachable",
+              "Unknown"
+            ]
+          },
+          "expirationDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "daysRemaining": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "checkedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "authorized": {
+            "type": "boolean"
+          },
+          "validFrom": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "IntelligenceRisk": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "Low",
+              "Medium",
+              "High",
+              "Unknown"
+            ]
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "classification": {
+            "type": "string",
+            "enum": [
+              "Potential Lookalike",
+              "Suspicious",
+              "Registered",
+              "Unregistered",
+              "Unknown",
+              "No Evidence of Malicious Activity"
+            ]
+          }
+        }
+      },
+      "IntelligenceScan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "partial",
+              "failed"
+            ]
+          },
+          "progress": {
+            "$ref": "#/components/schemas/IntelligenceProgress"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/IntelligenceCounts"
+          },
+          "original": {
+            "$ref": "#/components/schemas/IntelligenceOriginal"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "maxCandidates": {
+                "type": "integer"
+              },
+              "includeTls": {
+                "type": "boolean"
+              }
+            }
+          },
+          "error": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "IntelligenceCandidate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          },
+          "scanId": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string",
+            "description": "ASCII/Punycode lookup form"
+          },
+          "unicodeDomain": {
+            "type": "string",
+            "description": "Unicode display form"
+          },
+          "similarityScore": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "similarityBand": {
+            "type": "string",
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ]
+          },
+          "detectionReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "techniques": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "substitution",
+                "omission",
+                "addition",
+                "transposition",
+                "homoglyph",
+                "tld-variation",
+                "keyword",
+                "hyphenation"
+              ]
+            }
+          },
+          "registrationStatus": {
+            "type": "string",
+            "enum": [
+              "Registered",
+              "Unregistered",
+              "Unknown",
+              "Unsupported TLD",
+              "Rate Limited",
+              "Lookup Failed"
+            ]
+          },
+          "registrar": {
+            "type": "string"
+          },
+          "creationDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "RDAP registration event date, when the registry publishes it"
+          },
+          "expirationDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "daysRemaining": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rdap": {
+            "$ref": "#/components/schemas/IntelligenceRdapEvidence"
+          },
+          "tls": {
+            "$ref": "#/components/schemas/IntelligenceTlsEvidence"
+          },
+          "risk": {
+            "$ref": "#/components/schemas/IntelligenceRisk"
+          },
+          "lastCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }
@@ -3238,6 +3736,119 @@
         }
       }
     },
+    "/public/domain-lookup": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "Anonymous RDAP registration lookup",
+        "security": [],
+        "parameters": [
+          {
+            "name": "domain",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 253
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Registrar, registration and expiration dates, RDAP statuses and verification status"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/public/intelligence/scan": {
+      "post": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "Start an ephemeral public lookalike scan",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "domain"
+                ],
+                "properties": {
+                  "domain": {
+                    "type": "string",
+                    "maxLength": 253
+                  },
+                  "maxCandidates": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  },
+                  "includeTls": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Public scan queued with an unguessable, expiring job id"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "Public scanner is at its active-job limit"
+          }
+        }
+      }
+    },
+    "/public/intelligence/scans/{id}": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "Poll an ephemeral public lookalike scan",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scan progress plus RDAP, TLS and risk evidence for each candidate"
+          },
+          "404": {
+            "description": "Public scan is unknown or expired"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          }
+        }
+      }
+    },
     "/audit-logs": {
       "get": {
         "tags": [
@@ -3463,6 +4074,412 @@
             "$ref": "#/components/parameters/WorkspaceHeader"
           }
         ]
+      }
+    },
+    "/intelligence/scan": {
+      "post": {
+        "tags": [
+          "Intelligence"
+        ],
+        "summary": "Queue an asynchronous lookalike-domain scan",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "domain"
+                ],
+                "properties": {
+                  "domain": {
+                    "type": "string",
+                    "example": "example.com"
+                  },
+                  "maxCandidates": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 150,
+                    "default": 30
+                  },
+                  "includeTls": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "An existing queued/running scan was returned (duplicate=true)"
+          },
+          "202": {
+            "description": "Scan queued; poll GET /intelligence/scans/{id}"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Validation"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ]
+      }
+    },
+    "/intelligence/scans": {
+      "get": {
+        "tags": [
+          "Intelligence"
+        ],
+        "summary": "List scan history for the current workspace",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "running",
+                "completed",
+                "partial",
+                "failed"
+              ]
+            }
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated scans"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/intelligence/scans/{id}": {
+      "get": {
+        "tags": [
+          "Intelligence"
+        ],
+        "summary": "Read one scan and its original-domain report",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ScanId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scan detail"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/intelligence/scans/{id}/rescan": {
+      "post": {
+        "tags": [
+          "Intelligence"
+        ],
+        "summary": "Queue a fresh scan from a previous scan",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ScanId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An existing running scan was returned"
+          },
+          "202": {
+            "description": "New scan queued"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/intelligence/scans/{id}/candidates": {
+      "get": {
+        "tags": [
+          "Intelligence"
+        ],
+        "summary": "List candidates with filters, search and pagination",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ScanId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "registered",
+                "unregistered",
+                "high-similarity",
+                "high-risk",
+                "suspicious"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated candidates"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/intelligence/candidates/{id}": {
+      "get": {
+        "tags": [
+          "Intelligence"
+        ],
+        "summary": "Read one candidate with RDAP, TLS and risk evidence",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CandidateId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Candidate detail"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/intelligence/scans": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List scans across workspaces (super admin only)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated cross-workspace scans"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/admin/intelligence/scans/{id}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Read any scan by id (super admin only)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ScanId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scan detail"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/admin/intelligence/scans/{id}/candidates": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List candidates for any scan (super admin only)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ScanId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "registered",
+                "unregistered",
+                "high-similarity",
+                "high-risk",
+                "suspicious"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated candidate evidence"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
       }
     }
   }

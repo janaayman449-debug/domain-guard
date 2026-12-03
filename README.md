@@ -129,8 +129,36 @@ After seeding and starting both processes:
 8. Open **Audit Log** to verify actor, action, entity, IP and timestamp records. Tenant users see their workspace only; the super admin sees all workspaces.
 9. In **Team Management**, create a staff account, edit it, then deactivate it. A staff account must receive `403 FORBIDDEN` if it tries to manage the team.
 10. Sign in as the super admin from `/admin` and verify **Agencies**, **Global Users**, **System Health**, **Platform Analytics**, **Audit Log** and **Settings**. Tenant endpoints require the super admin to send `X-Workspace-Id`; the frontend admin pages use the platform endpoints instead.
+11. Open **Domain Intelligence** from the sidebar or use the scanner on **System Overview**. Start a scan, watch live progress, filter the candidate report, open a candidate detail report, compare against the previous scan, and re-scan the same domain.
 
 The forgot-password screen intentionally states that self-service reset is unavailable; no reset email is simulated.
+
+## Domain Intelligence
+
+Domain Intelligence is available at `/app/intelligence` for agency owners and staff, with a prominent scanner on the **System Overview** page. A scan is asynchronous: the API persists it immediately, returns `202`, and the UI polls progress. Duplicate running scans for the same workspace and domain return the existing scan instead of starting another.
+
+Detection combines bounded candidate generation with real verification:
+
+- character substitution, omission, addition and adjacent transposition
+- mixed-script homoglyph / IDN variants
+- alternative TLDs and suspicious keyword/hyphenation combinations
+- live RDAP registration and registrar/expiry evidence through the existing RDAP service
+- real TLS certificate checks through the existing TLS service
+
+Similarity is a similarity score, not a maliciousness verdict. A candidate is never labelled malicious only because it is similar, registered, or has a valid certificate. RDAP failures, rate limits and unsupported TLDs remain `Unknown`, `Rate Limited`, `Lookup Failed` or `Unsupported TLD`; they are never treated as proof that a domain is unregistered. The risk service exposes its score, reasons and technical evidence so an operator can review the finding.
+
+Scan results are persisted in `IntelligenceScan` and `IntelligenceCandidate` MongoDB collections, with filters, pagination, candidate detail reports, scan history, previous-scan comparison and CSV export. Intelligence notifications use the existing notification store and delivery channels; duplicates are prevented with unique keys. If SMTP or WhatsApp is not configured, delivery remains `not_configured` and is never reported as sent.
+
+Configuration is documented in `server/.env.example`. Candidate caps, RDAP/TLS timeouts, cache TTL, concurrency, TLD/keyword lists and the dedicated intelligence rate limit are all environment-controlled. Super admins can inspect platform-wide scans through the admin API at `GET /api/admin/intelligence/scans`.
+
+### Public landing tools
+
+The public landing page exposes two anonymous tools that reuse the same RDAP, TLS, candidate-generation and risk services:
+
+- **Domain Search** (`GET /api/public/domain-lookup`) returns registrar, registration and expiration dates, registry statuses and verification state from a live RDAP lookup. Missing data stays `Unknown`; dates are never invented.
+- **Lookalike Scanner** (`POST /api/public/intelligence/scan` + polling at `GET /api/public/intelligence/scans/:id`) runs a temporary in-memory scan with real RDAP/TLS checks, similarity scores and risk explanations.
+
+Public scans are ephemeral: they are stored in process memory with a TTL, never written to `IntelligenceScan`/`IntelligenceCandidate`, never appear in any workspace history and are reachable only through an unguessable UUID. Both endpoints are rate limited (`PUBLIC_LOOKUP_RATE_LIMIT_MAX`, `PUBLIC_SCAN_RATE_LIMIT_MAX`), validate input, cap candidates/TLS checks and inherit the TLS SSRF protection. The agency Domain Search and `/app/intelligence` workflow are unchanged.
 
 ## API documentation
 
@@ -144,7 +172,7 @@ Import the Postman collection and environment, select **DomainGuard Local**, the
 ## Tests and builds
 
 ```powershell
-# API integration + RDAP/TLS/WhatsApp/import/audit tests (33 tests)
+# API integration + RDAP/TLS/intelligence/WhatsApp/import/audit tests (52 tests)
 npm run test:api
 
 # Angular unit tests
@@ -173,5 +201,9 @@ npm run test:api
 - Without Meta WhatsApp credentials, in-app notifications still persist and `whatsappStatus` is `not_configured`; no WhatsApp message is simulated.
 - Client share links use random 256-bit tokens, expire, can be revoked, and never expose internal notes or workspace settings.
 - Audit writes are tenant-scoped and best-effort; an audit log failure cannot break the audited operation.
+- Domain Intelligence enforces tenant scoping on scan and candidate reads, caps candidate generation, limits RDAP/TLS concurrency, applies timeouts and caching, and rejects forged workspace IDs.
+- TLS and intelligence certificate checks resolve the target and reject loopback, private, link-local, CGNAT, multicast and cloud metadata addresses (`SSL_BLOCKED_ADDRESS`) before connecting.
+- Intelligence notifications are deduplicated by unique keys and respect the existing workspace channel preferences.
+- Anonymous public tools never read or write workspace data; scans are ephemeral, rate limited and capped, and public lookups share the same SSRF-safe TLS path.
 
 For backend architecture, RDAP behavior, renewal workflow, SMTP setup and production guidance, see [`server/README.md`](server/README.md).

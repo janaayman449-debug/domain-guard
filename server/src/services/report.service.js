@@ -132,7 +132,10 @@ async function renewalReport(workspaceId, query = {}) {
 
 function csvEscape(value) {
   if (value === null || value === undefined) return '';
-  const text = value instanceof Date ? value.toISOString() : String(value);
+  let text = value instanceof Date ? value.toISOString() : String(value);
+  // Neutralize spreadsheet formula payloads while keeping signed numbers intact.
+  const isPlainNumber = /^[+-]?\d+(\.\d+)?$/.test(text);
+  if (!isPlainNumber && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   if (/[",\r\n]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
   return text;
 }

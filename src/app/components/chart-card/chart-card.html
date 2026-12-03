@@ -1,4 +1,20 @@
 <div class="dg-card chart-card">
   <div class="chart-head"><div><div class="title mono">{{ title }}</div>@if(sub){<div class="muted sub">{{ sub }}</div>}</div></div>
-  <div class="chart-body"><canvas #canvas></canvas></div>
+  <div class="chart-body" [class.empty]="empty" [class.limited]="limited">
+    <canvas #canvas></canvas>
+    @if (limited) {
+      <div class="chart-limited" role="status">
+        <span class="limited-value">{{ limitedValue }}</span>
+        @if (limitedLabel) { <span class="limited-label">{{ limitedLabel }}</span> }
+        <span class="limited-sub">Only one state is currently recorded.</span>
+      </div>
+    }
+    @if (empty) {
+      <div class="chart-empty" role="status">
+        <span class="empty-mark" aria-hidden="true"></span>
+        <span class="empty-title">No data available</span>
+        <span class="empty-sub">This chart will populate once activity is recorded.</span>
+      </div>
+    }
+  </div>
 </div>

@@ -1,16 +1,16 @@
 <div class="dg-page">
   <div class="dg-page-header">
-    <div><h1 class="dg-page-title">Domain Registry</h1><p class="dg-page-sub mono" style="font-size:.82rem">Manage monitored digital assets, expiration intelligence, and renewal context.</p></div>
-    <div class="dg-toolbar"><button class="dg-btn" (click)="scanAllSsl()" [disabled]="sslScanning()">{{ sslScanning() ? 'TLS SCANNING…' : 'Scan All TLS' }}</button><button class="dg-btn" (click)="openImport()">Import CSV</button><button class="dg-btn primary" (click)="openAdd()">Add Domain</button></div>
+    <div><span class="dg-eyebrow">Domain registry</span><h1 class="dg-page-title">Domain Registry</h1><p class="dg-page-sub">Manage monitored digital assets, expiration intelligence, and renewal context.</p></div>
+    <div class="dg-toolbar"><button class="dg-btn" (click)="scanAllSsl()" [disabled]="sslScanning()">{{ sslScanning() ? 'TLS Scanning…' : 'Scan All TLS' }}</button><button class="dg-btn" (click)="openImport()">Import CSV</button><button class="dg-btn primary" (click)="openAdd()">Add Domain</button></div>
   </div>
-  <div class="dg-card" style="padding:.8rem;margin-bottom:1rem">
-    <div class="dg-toolbar" style="align-items:flex-end">
+  <div class="dg-card dg-filter-card">
+    <div class="dg-toolbar wide">
       <div style="flex:1;min-width:220px"><label class="dg-label">Search</label><input class="dg-input" placeholder="Domain, registrar, client…" [ngModel]="q()" (ngModelChange)="q.set($event)" /></div>
       <div><label class="dg-label">Client</label><select class="dg-select" [ngModel]="fClient()" (ngModelChange)="fClient.set($event)"><option value="all">All clients</option>@for(c of clients();track c.id){<option [value]="c.id">{{c.company}}</option>}</select></div>
       <div><label class="dg-label">Monitoring</label><select class="dg-select" [ngModel]="fMon()" (ngModelChange)="fMon.set($event)"><option value="all">All</option><option>Healthy</option><option>Warning</option><option>Failed</option><option>Pending</option></select></div>
       <div><label class="dg-label">Renewal</label><select class="dg-select" [ngModel]="fRen()" (ngModelChange)="fRen.set($event)"><option value="all">All</option><option>Upcoming</option><option>Client Notified</option><option>Awaiting Approval</option><option>Payment Pending</option><option>Renewed</option></select></div>
       <div><label class="dg-label">TLS</label><select class="dg-select" [ngModel]="fSsl()" (ngModelChange)="fSsl.set($event)"><option value="all">All</option><option>Valid</option><option>Expiring Soon</option><option>Expired</option><option>Invalid</option><option>Unreachable</option><option>Unknown</option></select></div>
-      <div><label class="dg-label">Sort</label><select class="dg-select" [ngModel]="sort()" (ngModelChange)="sort.set($event)"><option value="exp-asc">Expiration (soonest)</option><option value="exp-desc">Expiration (latest)</option><option value="name">Name</option></select></div>
+      <div><label class="dg-label">Sort</label><select class="dg-select" [ngModel]="sort()" (ngModelChange)="sort.set($event)"><option value="exp-asc">Soonest expiry</option><option value="exp-desc">Latest expiry</option><option value="name">Name A–Z</option></select></div>
     </div>
   </div>
   <div class="dg-table-wrap">
@@ -19,14 +19,14 @@
       <tbody>
         @for (d of filtered(); track d.id) {
           <tr>
-            <td><a class="mono" [routerLink]="['/app/domains', d.id]" style="font-weight:600">{{ d.name }}</a><div><dg-badge [value]="d.domainStatus" /> <dg-badge [value]="d.verificationStatus" /></div></td>
+            <td><a class="mono strong" [routerLink]="['/app/domains', d.id]">{{ d.name }}</a><div><dg-badge [value]="d.domainStatus" /> <dg-badge [value]="d.verificationStatus" /></div></td>
             <td>{{ clientName(d.clientId) }}</td>
             <td>{{ d.registrar }}</td>
             <td>{{ fmt(d.expirationDate) }}</td>
-            <td class="muted" style="font-size:.82rem">{{ d.expirationSource }}</td>
+            <td class="muted small">{{ d.expirationSource }}</td>
             <td><dg-badge [value]="d.monitoringStatus" /></td>
-            <td><dg-badge [value]="d.sslStatus" /><div class="muted" style="font-size:.76rem">{{ fmt(d.sslExpirationDate) }}</div></td>
-            <td class="muted" style="font-size:.82rem">{{ fmt(d.lastChecked) }}</td>
+            <td><dg-badge [value]="d.sslStatus" /><div class="muted small">{{ fmt(d.sslExpirationDate) }}</div></td>
+            <td class="muted small">{{ fmt(d.lastChecked) }}</td>
             <td><dg-badge [value]="d.renewalStatus" /></td>
             <td><div class="dg-toolbar"><a class="dg-btn sm" [routerLink]="['/app/domains', d.id]">View</a><button class="dg-btn sm" (click)="edit(d)">Edit</button>@if (auth.hasRole('agency_owner')) {<button class="dg-btn sm danger" (click)="confirmDelete(d)">Delete</button>}</div></td>
           </tr>
@@ -37,30 +37,30 @@
 </div>
 
 @if (formOpen()) {
-  <div class="dg-modal-backdrop" (click)="closeForm()"><div class="dg-modal" style="width:min(760px,100%)" (click)="$event.stopPropagation()">
-    <div class="dg-modal-header"><h2 style="margin:0;font-size:1.1rem">{{ editingId() ? 'Edit Domain' : 'Add Domain' }}</h2><button class="dg-btn sm ghost" (click)="closeForm()">×</button></div>
-    <form (ngSubmit)="save()"><div class="dg-modal-body dg-grid" style="grid-template-columns:1fr 1fr;gap:.75rem">
+  <div class="dg-modal-backdrop" (click)="closeForm()"><div class="dg-modal" (click)="$event.stopPropagation()">
+    <div class="dg-modal-header"><h2>{{ editingId() ? 'Edit Domain' : 'Add Domain' }}</h2><button class="dg-btn sm ghost" (click)="closeForm()">×</button></div>
+    <form (ngSubmit)="save()"><div class="dg-modal-body dg-grid dg-grid-2">
       <div class="dg-field" style="grid-column:1/-1"><label class="dg-label">Domain Name</label><input class="dg-input mono" name="name" [(ngModel)]="form.name" required placeholder="example.com" />@if(submitted()&&!form.name){<div class="dg-error">Required.</div>}@else{<div class="dg-error"></div>}</div>
       <div class="dg-field"><label class="dg-label">Associated Client</label><select class="dg-select" name="clientId" [(ngModel)]="form.clientId" required><option value="">Select client</option>@for(c of clients();track c.id){<option [value]="c.id">{{c.company}}</option>}</select>@if(submitted()&&!form.clientId){<div class="dg-error">Required.</div>}@else{<div class="dg-error"></div>}</div>
       <div class="dg-field"><label class="dg-label">Registrar</label><input class="dg-input" name="registrar" [(ngModel)]="form.registrar" /></div>
-      <div class="dg-field"><label class="dg-label">Expiration Date</label><input class="dg-input" name="expirationDate" [(ngModel)]="form.expirationDate" type="date" /><div class="muted" style="font-size:.76rem">Leave blank when the registry date is unknown. Manual dates remain unverified until a live RDAP check confirms them.</div></div>
-      <div class="dg-field"><label class="dg-label">Renewal Notes</label><textarea class="dg-textarea" name="renewalNotes" [(ngModel)]="form.renewalNotes" rows="2" placeholder="Optional context for the client or renewal team"></textarea><div class="muted" style="font-size:.76rem">Renewal status transitions are managed from Renewal Operations.</div></div>
+      <div class="dg-field"><label class="dg-label">Expiration Date</label><input class="dg-input" name="expirationDate" [(ngModel)]="form.expirationDate" type="date" /><div class="muted small">Leave blank when the registry date is unknown. Manual dates remain unverified until a live RDAP check confirms them.</div></div>
+      <div class="dg-field"><label class="dg-label">Renewal Notes</label><textarea class="dg-textarea" name="renewalNotes" [(ngModel)]="form.renewalNotes" rows="2" placeholder="Optional context for the client or renewal team"></textarea><div class="muted small">Renewal status transitions are managed from Renewal Operations.</div></div>
     </div>
     <div class="dg-modal-footer"><button type="button" class="dg-btn" (click)="closeForm()">Cancel</button><button class="dg-btn primary" type="submit">{{ editingId() ? 'Save Changes' : 'Add Domain' }}</button></div></form>
   </div></div>
 }
 @if (deleting()) {
-  <div class="dg-modal-backdrop" (click)="deleting.set(null)"><div class="dg-modal" style="width:min(460px,100%)" (click)="$event.stopPropagation()">
-    <div class="dg-modal-header"><h2 style="margin:0">Delete domain?</h2></div><div class="dg-modal-body"><p class="muted" style="margin:0">Remove <strong class="mono">{{ deleting()!.name }}</strong> and its linked monitoring, renewal, and notification records?</p></div>
+  <div class="dg-modal-backdrop" (click)="deleting.set(null)"><div class="dg-modal sm" (click)="$event.stopPropagation()">
+    <div class="dg-modal-header"><h2>Delete domain?</h2></div><div class="dg-modal-body"><p class="muted m0">Remove <strong class="mono">{{ deleting()!.name }}</strong> and its linked monitoring, renewal, and notification records?</p></div>
     <div class="dg-modal-footer"><button class="dg-btn" (click)="deleting.set(null)">Cancel</button><button class="dg-btn danger" (click)="doDelete()">Delete</button></div>
   </div></div>
 }
 @if (importOpen()) {
-  <div class="dg-modal-backdrop" (click)="importOpen.set(false)"><div class="dg-modal" style="width:min(820px,100%)" (click)="$event.stopPropagation()">
-    <div class="dg-modal-header"><h2 style="margin:0;font-size:1.1rem">Bulk Domain Import</h2><button class="dg-btn sm ghost" (click)="importOpen.set(false)">×</button></div>
+  <div class="dg-modal-backdrop" (click)="importOpen.set(false)"><div class="dg-modal lg" (click)="$event.stopPropagation()">
+    <div class="dg-modal-header"><h2>Bulk Domain Import</h2><button class="dg-btn sm ghost" (click)="importOpen.set(false)">×</button></div>
     <div class="dg-modal-body">
-      <div class="cyber-panel" style="padding:.75rem;margin-bottom:.8rem">
-        <div class="mono" style="font-size:.76rem;color:var(--neon-2)">CSV HEADERS</div>
+      <div class="cyber-panel dg-panel-sm mb-md">
+        <div class="mono small neon-text">CSV HEADERS</div>
         <div class="mono small" style="margin-top:.25rem;word-break:break-word">domain, clientName, clientCompany, clientEmail, registrar, expirationDate, renewalStatus, notes</div>
         <div class="muted small" style="margin-top:.4rem">Existing clients are matched by email, name, or company. A missing client is created from the supplied name and company. Existing domains are updated instead of duplicated. Manual dates remain unverified until a live RDAP check confirms them.</div>
         <button class="dg-btn sm" style="margin-top:.55rem" (click)="downloadImportTemplate()">Download CSV Template</button>
@@ -75,7 +75,7 @@
         <textarea class="dg-textarea mono" rows="7" [ngModel]="importCsv()" (ngModelChange)="importCsv.set($event)" placeholder="domain,clientName,clientCompany,clientEmail,registrar,expirationDate,renewalStatus,notes&#10;example.com,Ada Lovelace,Analytical Engines,ada@example.com,Example Registrar,2027-12-31,Upcoming,"></textarea>
       </div>
       @if (importSummary(); as summary) {
-        <div class="cyber-panel" style="padding:.75rem;margin-top:.8rem">
+        <div class="cyber-panel dg-panel-sm mt-md">
           <div class="mono" style="color:var(--neon)">IMPORT RESULT</div>
           <div style="margin-top:.25rem">{{ summary.created }} created · {{ summary.updated }} updated · {{ summary.failed }} failed · {{ summary.createdClients }} client(s) created</div>
         </div>

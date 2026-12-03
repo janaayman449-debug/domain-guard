@@ -185,6 +185,11 @@ export function mapNotification(api: ApiNotification): AppNotification {
     ssl_expired: 'ssl-expired',
     ssl_invalid: 'ssl-invalid',
     ssl_unreachable: 'ssl-unreachable',
+    intelligence_registered: 'intelligence-registered',
+    intelligence_high_risk: 'intelligence-high-risk',
+    intelligence_registration_change: 'intelligence-registration-change',
+    intelligence_expiry: 'intelligence-expiry',
+    intelligence_tls_expiry: 'intelligence-tls-expiry',
     system: 'system',
   };
   return {

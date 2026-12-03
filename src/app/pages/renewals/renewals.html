@@ -1,6 +1,6 @@
 <div class="dg-page">
   <div class="dg-page-header">
-    <div><h1 class="dg-page-title">Renewal Operations</h1><p class="dg-page-sub mono" style="font-size:.82rem">Track client notifications, approvals, payment, and the final registrar renewal.</p></div>
+    <div><span class="dg-eyebrow">Renewal operations</span><h1 class="dg-page-title">Renewal Operations</h1><p class="dg-page-sub">Track client notifications, approvals, payment, and the final registrar renewal.</p></div>
   </div>
   <section class="renewal-guide" aria-label="Renewal workflow guide">
     <div class="guide-intro">
@@ -19,13 +19,13 @@
     </div>
     <p class="guide-note"><strong>To complete:</strong> renew at your registrar, then open the domain and advance it to <strong>Renewed</strong>. Enter the confirmed new expiration date; DomainGuard updates the expiry, records the history, and keeps the audit trail.</p>
   </section>
-  <div class="dg-grid" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:1rem">
-    @for (s of statuses; track s) { <div class="dg-card" style="padding:.8rem"><div class="muted small">{{ s }}</div><div style="font-size:1.35rem;font-weight:800">{{ byStatus(s).length }}</div></div> }
+  <div class="dg-stat-grid">
+    @for (s of statuses; track s) { <div class="dg-card dg-stat-tile"><div class="k">{{ s }}</div><div class="v">{{ byStatus(s).length }}</div></div> }
   </div>
-  <div class="dg-card" style="padding:.8rem;margin-bottom:1rem"><div class="dg-toolbar">
-    <input class="dg-input" style="max-width:320px" placeholder="Search domains or clients…" [ngModel]="q()" (ngModelChange)="q.set($event)" />
-    <select class="dg-select" style="max-width:240px" [ngModel]="f()" (ngModelChange)="f.set($event)"><option value="all">All renewal statuses</option>@for(s of statuses;track s){<option [value]="s">{{s}}</option>}</select>
-    <label style="display:flex;align-items:center;gap:.4rem;color:var(--text-muted);font-size:.9rem"><input type="checkbox" [ngModel]="upcomingOnly()" (ngModelChange)="upcomingOnly.set($event)" /> Upcoming deadlines (30 days)</label>
+  <div class="dg-card dg-filter-card"><div class="dg-toolbar">
+    <input class="dg-input" placeholder="Search domains or clients…" [ngModel]="q()" (ngModelChange)="q.set($event)" />
+    <select class="dg-select" [ngModel]="f()" (ngModelChange)="f.set($event)"><option value="all">All statuses</option>@for(s of statuses;track s){<option [value]="s">{{s}}</option>}</select>
+    <label class="dg-check"><input type="checkbox" [ngModel]="upcomingOnly()" (ngModelChange)="upcomingOnly.set($event)" /> Upcoming deadlines (30 days)</label>
   </div></div>
   <div class="dg-table-wrap">
     <table class="dg-table" style="min-width:980px"><thead><tr><th>Domain</th><th>Client</th><th>Expiration / Deadline</th><th>Renewal Status</th><th>Notes</th><th>Actions</th></tr></thead><tbody>
@@ -43,8 +43,8 @@
   </div>
 </div>
 @if (editing()) {
-  <div class="dg-modal-backdrop" (click)="editing.set(null)"><div class="dg-modal" style="width:min(560px,100%)" (click)="$event.stopPropagation()">
-    <div class="dg-modal-header"><h2 style="margin:0;font-size:1.05rem">Update Renewal — <span class="mono">{{ editing()!.name }}</span></h2><button class="dg-btn sm ghost" (click)="editing.set(null)">×</button></div>
+  <div class="dg-modal-backdrop" (click)="editing.set(null)"><div class="dg-modal md" (click)="$event.stopPropagation()">
+    <div class="dg-modal-header"><h2>Update Renewal — <span class="mono">{{ editing()!.name }}</span></h2><button class="dg-btn sm ghost" (click)="editing.set(null)">×</button></div>
     <form (ngSubmit)="saveUpdate()"><div class="dg-modal-body dg-grid" style="gap:.75rem">
       <div class="muted small mono">CURRENT: {{ editing()!.renewalStatus }} → NEXT: {{ editStatus }}</div>
       <div class="dg-field"><label class="dg-label">Next Workflow Status</label><select class="dg-select" name="status" [(ngModel)]="editStatus">@for(s of nextStatuses();track s){<option [value]="s">{{s}}</option>}</select></div>
@@ -56,12 +56,12 @@
   </div></div>
 }
 @if (historyDomain()) {
-  <div class="dg-modal-backdrop" (click)="historyDomain.set(null)"><div class="dg-modal" style="width:min(640px,100%)" (click)="$event.stopPropagation()">
-    <div class="dg-modal-header"><h2 style="margin:0;font-size:1.05rem">Renewal History — <span class="mono">{{ historyDomain()!.name }}</span></h2><button class="dg-btn sm ghost" (click)="historyDomain.set(null)">×</button></div>
+  <div class="dg-modal-backdrop" (click)="historyDomain.set(null)"><div class="dg-modal" (click)="$event.stopPropagation()">
+    <div class="dg-modal-header"><h2>Renewal History — <span class="mono">{{ historyDomain()!.name }}</span></h2><button class="dg-btn sm ghost" (click)="historyDomain.set(null)">×</button></div>
     <div class="dg-modal-body" style="display:flex;flex-direction:column;gap:.6rem">
       @if (historyLoading()) { <div class="dg-empty">Loading renewal history…</div> }
       @for (e of data.renewalEventsForDomain(historyDomain()!.id); track e.id) {
-        <div style="padding:.72rem .78rem;border:1px solid var(--border-dim);border-radius:12px;background:rgba(148,163,255,.025)"><div style="display:flex;justify-content:space-between;gap:.5rem"><dg-badge [value]="e.status" /><span class="muted small">{{ fmtDT(e.date) }}</span></div><div style="margin-top:.25rem">{{ e.note || 'Status updated.' }}</div><div class="muted small">By {{ e.actor }}@if (e.fromStatus) { · from {{ e.fromStatus }}}</div></div>
+        <div class="list-item"><div style="display:flex;justify-content:space-between;gap:.5rem"><dg-badge [value]="e.status" /><span class="muted small">{{ fmtDT(e.date) }}</span></div><div style="margin-top:.25rem">{{ e.note || 'Status updated.' }}</div><div class="muted small">By {{ e.actor }}@if (e.fromStatus) { · from {{ e.fromStatus }}}</div></div>
       } @empty { @if (!historyLoading()) { <div class="dg-empty">No renewal history events recorded.</div> } }
     </div>
   </div></div>

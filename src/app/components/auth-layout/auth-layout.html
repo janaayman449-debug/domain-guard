@@ -6,7 +6,12 @@
   <div class="auth-frame">
     <aside class="auth-story">
       <a class="brand" routerLink="/">
-        <span class="brand-mark"><span class="brand-core"></span></span>
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.6 20 6v6.2c0 4.9-3.3 8.1-8 9.2-4.7-1.1-8-4.3-8-9.2V6l8-3.4Z" />
+            <path d="M12 7.4v5.4M9.5 9.1h5M9.7 16h4.6" />
+          </svg>
+        </span>
         <span class="brand-text display">Domain<span class="neon-text">Guard</span></span>
       </a>
       <div class="story-copy">
@@ -16,19 +21,24 @@
       </div>
       <div class="story-metrics">
         <div><strong class="display">RDAP</strong><span>Live registry truth</span></div>
-        <div><strong class="display">30/7</strong><span>Alert windows</span></div>
-        <div><strong class="display">JWT</strong><span>Workspace isolation</span></div>
+        <div><strong class="display">30d/7d</strong><span>Alert windows</span></div>
+        <div><strong class="display">RBAC</strong><span>Workspace isolation</span></div>
       </div>
-      <div class="story-foot mono"><span class="sys-online">All systems operational</span><span>MONGODB / RDAP / JWT</span></div>
+      <div class="story-foot mono"><span>Secure session</span><span>RDAP / TLS / RBAC</span></div>
     </aside>
 
     <section class="auth-panel">
       <a class="brand mobile-brand" routerLink="/">
-        <span class="brand-mark"><span class="brand-core"></span></span>
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.6 20 6v6.2c0 4.9-3.3 8.1-8 9.2-4.7-1.1-8-4.3-8-9.2V6l8-3.4Z" />
+            <path d="M12 7.4v5.4M9.5 9.1h5M9.7 16h4.6" />
+          </svg>
+        </span>
         <span class="brand-text display">Domain<span class="neon-text">Guard</span></span>
       </a>
       <div class="auth-card"><router-outlet /></div>
-      <p class="muted hint mono">[SECURE] JWT authentication, live RDAP checks, and MongoDB persistence. Email delivery requires SMTP configuration.</p>
+      <p class="muted hint mono">Secure sign-in, live registry checks, and persistent workspace records. Email delivery is enabled only when mail delivery is configured.</p>
     </section>
   </div>
 </div>

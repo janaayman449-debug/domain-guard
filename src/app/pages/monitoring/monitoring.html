@@ -1,24 +1,24 @@
 <div class="dg-page">
   <div class="dg-page-header">
-    <div><h1 class="dg-page-title">Live Monitoring</h1><p class="dg-page-sub mono" style="font-size:.82rem">LIVE RDAP // Every check queries the authoritative registry and stores the verified result. No expiry dates are invented.</p></div>
-    <div class="dg-toolbar"><button class="dg-btn" (click)="refresh()" [disabled]="scanOpen()">REFRESH DATA</button><button class="dg-btn" (click)="scanAllSsl()" [disabled]="scanOpen()">SCAN ALL TLS</button><button class="dg-btn primary" (click)="scanAll()" [disabled]="scanOpen()">SCAN ALL DOMAINS</button></div>
+    <div><span class="dg-eyebrow">Live RDAP</span><h1 class="dg-page-title">Live Monitoring</h1><p class="dg-page-sub">Every check queries the authoritative registry and stores the verified result — expiration dates are never invented.</p></div>
+    <div class="dg-toolbar"><button class="dg-btn" (click)="refresh()" [disabled]="scanOpen()">Refresh Data</button><button class="dg-btn" (click)="scanAllSsl()" [disabled]="scanOpen()">Scan All TLS</button><button class="dg-btn primary" (click)="scanAll()" [disabled]="scanOpen()">Scan All Domains</button></div>
   </div>
-  <div class="dg-card" style="padding:.8rem;margin-bottom:1rem"><div class="dg-toolbar">
-    <input class="dg-input mono" style="max-width:320px" placeholder="Search domains…" [ngModel]="q()" (ngModelChange)="q.set($event)" />
-    <select class="dg-select" style="max-width:220px" [ngModel]="f()" (ngModelChange)="f.set($event)"><option value="all">All statuses</option><option value="failed">Failed attempts / issues</option><option value="ssl-risk">TLS at risk</option><option value="verified">Verified</option><option value="unverified">Unverified</option></select>
+  <div class="dg-card dg-filter-card"><div class="dg-toolbar">
+    <input class="dg-input mono" placeholder="Search domains…" [ngModel]="q()" (ngModelChange)="q.set($event)" />
+    <select class="dg-select" [ngModel]="f()" (ngModelChange)="f.set($event)"><option value="all">All statuses</option><option value="failed">Failed / issues</option><option value="ssl-risk">TLS at risk</option><option value="verified">Verified</option><option value="unverified">Unverified</option></select>
   </div></div>
-  <div class="dg-grid" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:1rem">
-    <div class="dg-card" style="padding:.9rem"><div class="muted small mono">HEALTHY</div><div class="display" style="font-size:1.6rem;color:var(--neon)">{{ count('Healthy') }}</div></div>
-    <div class="dg-card" style="padding:.9rem"><div class="muted small mono">WARNINGS</div><div class="display" style="font-size:1.6rem;color:var(--warning)">{{ count('Warning') }}</div></div>
-    <div class="dg-card" style="padding:.9rem"><div class="muted small mono">FAILED / PENDING</div><div class="display" style="font-size:1.6rem;color:var(--danger)">{{ count('Failed') + count('Pending') }}</div></div>
-    <div class="dg-card" style="padding:.9rem"><div class="muted small mono">TLS AT RISK</div><div class="display" style="font-size:1.6rem;color:var(--danger)">{{ sslAtRisk() }}</div></div>
-    <div class="dg-card" style="padding:.9rem"><div class="muted small mono">UNVERIFIED</div><div class="display" style="font-size:1.6rem;color:#9adbc0">{{ domains().filter(d=>d.verificationStatus==='Unverified').length }}</div></div>
+  <div class="dg-stat-grid">
+    <div class="dg-card dg-stat-tile"><div class="k">Healthy</div><div class="v tone-ok">{{ count('Healthy') }}</div></div>
+    <div class="dg-card dg-stat-tile"><div class="k">Warnings</div><div class="v tone-warn">{{ count('Warning') }}</div></div>
+    <div class="dg-card dg-stat-tile"><div class="k">Failed / pending</div><div class="v tone-danger">{{ count('Failed') + count('Pending') }}</div></div>
+    <div class="dg-card dg-stat-tile"><div class="k">TLS at risk</div><div class="v tone-danger">{{ sslAtRisk() }}</div></div>
+    <div class="dg-card dg-stat-tile"><div class="k">Unverified</div><div class="v tone-ok">{{ domains().filter(d=>d.verificationStatus==='Unverified').length }}</div></div>
   </div>
   <div class="dg-table-wrap">
     <table class="dg-table" style="min-width:1180px"><thead><tr><th>Domain</th><th>Monitoring</th><th>TLS</th><th>Last Checked</th><th>Expiration</th><th>Verification</th><th>History</th><th>Actions</th></tr></thead><tbody>
       @for (d of filtered(); track d.id) {
         <tr>
-          <td><a class="mono" [routerLink]="['/app/domains',d.id]" style="font-weight:600">{{ d.name }}</a><div class="muted small">{{ lastMessage(d) }}</div></td>
+          <td><a class="mono strong" [routerLink]="['/app/domains',d.id]">{{ d.name }}</a><div class="muted small">{{ lastMessage(d) }}</div></td>
           <td><dg-badge [value]="d.monitoringStatus" /> <dg-badge [value]="d.domainStatus" /></td>
           <td><dg-badge [value]="d.sslStatus" /><div class="muted small mono">{{ fmt(d.sslExpirationDate) }}</div></td>
           <td class="mono small">{{ fmtDT(d.lastChecked) }}</td>
@@ -33,27 +33,27 @@
 </div>
 
 @if (scanOpen()) {
-  <div class="dg-modal-backdrop"><div class="dg-modal" style="width:min(720px,100%)">
-    <div class="dg-modal-header"><h2 style="margin:0;font-size:1rem" class="display">SCAN IN PROGRESS</h2><span class="dg-badge" [class.active]="scanDone()" [class.warning]="!scanDone()">{{ scanDone() ? 'COMPLETE' : 'RUNNING' }}</span></div>
+  <div class="dg-modal-backdrop"><div class="dg-modal">
+    <div class="dg-modal-header"><h2>SCAN IN PROGRESS</h2><span class="dg-badge" [class.active]="scanDone()" [class.warning]="!scanDone()">{{ scanDone() ? 'COMPLETE' : 'RUNNING' }}</span></div>
     <div class="dg-modal-body">
-      <div class="scan-target mono" style="margin-bottom:.75rem">TARGET: <span class="neon-text">{{ scanTarget() }}</span> <span class="muted">// LIVE EXTERNAL CHECK + MONGODB PERSISTENCE</span></div>
+      <div class="scan-target mono mb-md">TARGET: <span class="neon-text">{{ scanTarget() }}</span> <span class="muted">// LIVE REGISTRY CHECK + PERSISTED HISTORY</span></div>
       <div class="progress"><div class="progress-bar"><i [style.width.%]="scanProgress()"></i></div><div class="mono small muted" style="margin-top:.35rem">{{ scanDone() ? '100' : scanProgress() }}% // {{ scanDone() ? 'result committed to monitoring history' : 'querying registry...' }}</div></div>
       <div class="term mono" aria-live="polite">
         @for (l of scanLines(); track l) { <div class="t" [class.warn]="l.includes('[WARN]')" [class.ok]="l.includes('[OK]')||l.includes('[INFO] STATUS: ACTIVE')" [class.err]="l.includes('[ERR]')||l.includes('EXPIRED')">{{ l }}</div> }
         @if (!scanDone()) { <div class="t"><span class="caret"></span></div> }
       </div>
-      @if (scanResult()) { <div class="result cyber-panel" style="padding:.75rem;margin-top:.75rem"><div class="mono" style="color:var(--neon);margin-bottom:.2rem">[RESULT]</div><div>{{ scanResult() }}</div></div> }
+      @if (scanResult()) { <div class="result cyber-panel dg-panel-sm mt-md"><div class="mono" style="color:var(--neon);margin-bottom:.2rem">[RESULT]</div><div>{{ scanResult() }}</div></div> }
     </div>
     <div class="dg-modal-footer"><button class="dg-btn primary" (click)="closeScan()" [disabled]="!scanDone()">{{ scanDone() ? 'CLOSE' : 'SCANNING…' }}</button></div>
   </div></div>
 }
 
 @if (historyFor()) {
-  <div class="dg-modal-backdrop" (click)="historyFor.set(null)"><div class="dg-modal" style="width:min(760px,100%)" (click)="$event.stopPropagation()">
-    <div class="dg-modal-header"><h2 style="margin:0;font-size:1rem" class="display">SCAN HISTORY — <span class="mono neon-text">{{ historyFor()!.name }}</span></h2><button class="dg-btn sm ghost" (click)="historyFor.set(null)">✕</button></div>
+  <div class="dg-modal-backdrop" (click)="historyFor.set(null)"><div class="dg-modal" (click)="$event.stopPropagation()">
+    <div class="dg-modal-header"><h2>SCAN HISTORY — <span class="mono neon-text">{{ historyFor()!.name }}</span></h2><button class="dg-btn sm ghost" (click)="historyFor.set(null)">✕</button></div>
     <div class="dg-modal-body" style="display:flex;flex-direction:column;gap:.6rem">
       @for (h of historyFor()!.history; track h.id) {
-        <div class="cyber-panel" style="padding:.7rem">
+        <div class="list-item">
           <div style="display:flex;justify-content:space-between;gap:.5rem"><dg-badge [value]="h.result" /><span class="muted small mono">{{ fmtDT(h.date) }}</span></div>
           <div style="margin-top:.2rem">{{ h.message }}</div><div class="muted small mono">{{ h.source }}</div>
         </div>

@@ -122,7 +122,7 @@ async function sendTestNotification(workspaceId, actor = null) {
     domainId: null,
     type: 'system',
     title: 'DomainGuard test alert',
-    message: `Test alert requested by ${actor?.name || 'a workspace owner'}. If this arrives by email or WhatsApp, that delivery channel is working. In-app delivery is always stored in MongoDB.`,
+    message: `Test alert requested by ${actor?.name || 'a workspace owner'}. If this arrives by email or WhatsApp, that delivery channel is working. In-app delivery is always saved to your workspace.`,
     uniqueKey,
     // The test alert is not tied to a real domain. This label keeps the
     // provider messages clear without inventing a domain or expiry date.

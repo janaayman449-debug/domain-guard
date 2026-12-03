@@ -27,7 +27,7 @@ export class AdminSystemMonitoringPageComponent {
       { name: 'WHATSAPP DELIVERY', status: health?.whatsapp.configured ? 'CONFIGURED' : 'NOT CONFIGURED', label: health?.whatsapp.provider || 'META', detail: health?.whatsapp.note || 'WhatsApp configuration not loaded.', footer: 'NO DELIVERY IS SIMULATED' },
       { name: 'MONITORING JOB', status: jobs?.monitoring.running ? 'RUNNING' : jobs?.monitoring.lastFinishedAt ? 'IDLE' : 'NOT RUN', label: 'CRON', detail: jobs?.monitoring.lastFinishedAt ? `Last finished ${this.fmtDT(jobs.monitoring.lastFinishedAt)}` : 'No scheduled run recorded in this process.', footer: jobs?.monitoring.lastError ? jobs.monitoring.lastError : 'NODE-CRON' },
       { name: 'TLS JOB', status: jobs?.ssl.running ? 'RUNNING' : jobs?.ssl.lastFinishedAt ? 'IDLE' : 'NOT RUN', label: 'CRON', detail: jobs?.ssl.lastFinishedAt ? `Last finished ${this.fmtDT(jobs.ssl.lastFinishedAt)}` : 'No scheduled TLS run recorded in this process.', footer: jobs?.ssl.lastError ? jobs.ssl.lastError : 'CERTIFICATE SWEEP' },
-      { name: 'NOTIFICATION JOB', status: jobs?.notifications.running ? 'RUNNING' : jobs?.notifications.lastFinishedAt ? 'IDLE' : 'NOT RUN', label: 'CRON', detail: jobs?.notifications.lastFinishedAt ? `Last finished ${this.fmtDT(jobs.notifications.lastFinishedAt)}` : 'No scheduled run recorded in this process.', footer: jobs?.notifications.lastError ? jobs.notifications.lastError : '30/7/EXPIRED SSL SWEEP' },
+      { name: 'NOTIFICATION JOB', status: jobs?.notifications.running ? 'RUNNING' : jobs?.notifications.lastFinishedAt ? 'IDLE' : 'NOT RUN', label: 'CRON', detail: jobs?.notifications.lastFinishedAt ? `Last finished ${this.fmtDT(jobs.notifications.lastFinishedAt)}` : 'No scheduled run recorded in this process.', footer: jobs?.notifications.lastError ? jobs.notifications.lastError : '30D/7D/EXPIRED TLS SWEEP' },
     ];
   });
   filtered=computed(()=>this.data.domains().filter(d => matches(this.q(), d.name, this.agency(d.agencyId))));
@@ -35,6 +35,11 @@ export class AdminSystemMonitoringPageComponent {
   fmt=formatDate; fmtDT=formatDateTime;
   agency(id:string){ return this.data.agencyById(id)?.name || '—'; }
   count(s:string){ return this.data.domains().filter(d=>d.monitoringStatus===s).length; }
+  tone(status:string){
+    if (status === 'NOT CONFIGURED' || status === 'DISABLED') return 'danger';
+    if (status === 'NOT RUN') return 'unknown';
+    return 'active';
+  }
   sslAtRisk(){ return this.data.domains().filter(d=>['Expiring Soon','Expired','Invalid','Unreachable'].includes(d.sslStatus)).length; }
   uptime(seconds:number){ const h=Math.floor(seconds/3600); const m=Math.floor((seconds%3600)/60); return h ? `${h}h ${m}m` : `${m}m`; }
   async runSsl(){

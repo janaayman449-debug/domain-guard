@@ -1,12 +1,12 @@
 <div class="dg-page">
   <div class="dg-page-header">
-    <div><h1 class="dg-page-title">Client Registry</h1><p class="dg-page-sub mono" style="font-size:.82rem">Manage client organizations and their monitored domain portfolios.</p></div>
+    <div><span class="dg-eyebrow">Client registry</span><h1 class="dg-page-title">Client Registry</h1><p class="dg-page-sub">Manage client organizations and their monitored domain portfolios.</p></div>
     <div class="dg-toolbar"><button class="dg-btn primary" (click)="openAdd()">Add Client</button></div>
   </div>
-  <div class="dg-card" style="padding:.8rem; margin-bottom:1rem">
+  <div class="dg-card dg-filter-card">
     <div class="dg-toolbar">
-      <input class="dg-input" style="max-width:320px" placeholder="Search clients, company, email…" [ngModel]="q()" (ngModelChange)="q.set($event)" />
-      <select class="dg-select" style="max-width:220px" [ngModel]="hasDomains()" (ngModelChange)="hasDomains.set($event)">
+      <input class="dg-input" placeholder="Search clients, company, email…" [ngModel]="q()" (ngModelChange)="q.set($event)" />
+      <select class="dg-select" [ngModel]="hasDomains()" (ngModelChange)="hasDomains.set($event)">
         <option value="all">All clients</option><option value="with">With domains</option><option value="without">Without domains</option>
       </select>
     </div>
@@ -17,12 +17,12 @@
       <tbody>
         @for (c of filtered(); track c.id) {
           <tr>
-            <td><div style="font-weight:600">{{ c.name }}</div><div class="muted" style="font-size:.82rem">{{ c.notes || '—' }}</div></td>
+            <td><div class="strong">{{ c.name }}</div><div class="muted small">{{ c.notes || '—' }}</div></td>
             <td>{{ c.company }}</td>
-            <td><div>{{ c.email }}</div><div class="muted" style="font-size:.82rem">{{ c.phone }}</div></td>
+            <td><div>{{ c.email }}</div><div class="muted small">{{ c.phone }}</div></td>
             <td><span class="dg-badge active">{{ domainCount(c.id) }}</span></td>
             <td>{{ fmt(c.createdAt) }}</td>
-            <td><div class="dg-toolbar"><button class="dg-btn sm" (click)="view(c)">View</button><button class="dg-btn sm" (click)="edit(c)">Edit</button><button class="dg-btn sm danger" (click)="confirmDelete(c)">Delete</button></div></td>
+            <td><div class="dg-toolbar"><button class="dg-btn sm" (click)="view(c)">View</button><button class="dg-btn sm" (click)="edit(c)">Edit</button>@if (auth.hasRole('agency_owner')) {<button class="dg-btn sm danger" (click)="confirmDelete(c)">Delete</button>}</div></td>
           </tr>
         } @empty { <tr><td colspan="6"><div class="dg-empty">No clients match the current filters.</div></td></tr> }
       </tbody>
@@ -33,14 +33,14 @@
 @if (formOpen()) {
   <div class="dg-modal-backdrop" (click)="closeForm()">
     <div class="dg-modal" (click)="$event.stopPropagation()">
-      <div class="dg-modal-header"><h2 style="margin:0;font-size:1.1rem">{{ editingId() ? 'Edit Client' : 'Add Client' }}</h2><button class="dg-btn sm ghost" (click)="closeForm()">×</button></div>
+      <div class="dg-modal-header"><h2>{{ editingId() ? 'Edit Client' : 'Add Client' }}</h2><button class="dg-btn sm ghost" (click)="closeForm()">×</button></div>
       <form (ngSubmit)="save()">
-        <div class="dg-modal-body dg-grid" style="grid-template-columns:1fr 1fr; gap:.75rem">
+        <div class="dg-modal-body dg-grid dg-grid-2">
           <div class="dg-field"><label class="dg-label">Client Name</label><input class="dg-input" name="name" [(ngModel)]="form.name" required />@if(submitted()&&!form.name){<div class="dg-error">Required.</div>}@else{<div class="dg-error"></div>}</div>
           <div class="dg-field"><label class="dg-label">Company Name</label><input class="dg-input" name="company" [(ngModel)]="form.company" required />@if(submitted()&&!form.company){<div class="dg-error">Required.</div>}@else{<div class="dg-error"></div>}</div>
           <div class="dg-field"><label class="dg-label">Email</label><input class="dg-input" name="email" [(ngModel)]="form.email" type="email" required />@if(submitted()&&!form.email){<div class="dg-error">Required.</div>}@else{<div class="dg-error"></div>}</div>
           <div class="dg-field"><label class="dg-label">Phone Number</label><input class="dg-input" name="phone" [(ngModel)]="form.phone" /></div>
-          <div class="dg-field" style="grid-column:1/-1"><label class="dg-label">Additional Notes</label><textarea class="dg-textarea" name="notes" [(ngModel)]="form.notes" rows="3"></textarea></div>
+          <div class="dg-field dg-span-all"><label class="dg-label">Additional Notes</label><textarea class="dg-textarea" name="notes" [(ngModel)]="form.notes" rows="3"></textarea></div>
         </div>
         <div class="dg-modal-footer"><button type="button" class="dg-btn" (click)="closeForm()">Cancel</button><button class="dg-btn primary" type="submit">{{ editingId() ? 'Save Changes' : 'Create Client' }}</button></div>
       </form>
@@ -50,19 +50,19 @@
 @if (viewing()) {
   <div class="dg-modal-backdrop" (click)="viewing.set(null)">
     <div class="dg-modal" (click)="$event.stopPropagation()">
-      <div class="dg-modal-header"><h2 style="margin:0;font-size:1.1rem">{{ viewing()!.company }}</h2><button class="dg-btn sm ghost" (click)="viewing.set(null)">×</button></div>
+      <div class="dg-modal-header"><h2>{{ viewing()!.company }}</h2><button class="dg-btn sm ghost" (click)="viewing.set(null)">×</button></div>
       <div class="dg-modal-body">
-        <div class="dg-grid" style="grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:1rem">
+        <div class="dg-grid dg-grid-2 mb-lg">
           <div><div class="muted small">Client</div><strong>{{ viewing()!.name }}</strong></div>
           <div><div class="muted small">Email</div><strong>{{ viewing()!.email }}</strong></div>
           <div><div class="muted small">Phone</div><strong>{{ viewing()!.phone || '—' }}</strong></div>
           <div><div class="muted small">Created</div><strong>{{ fmt(viewing()!.createdAt) }}</strong></div>
-          <div style="grid-column:1/-1"><div class="muted small">Notes</div><div>{{ viewing()!.notes || '—' }}</div></div>
+          <div class="dg-span-all"><div class="muted small">Notes</div><div>{{ viewing()!.notes || '—' }}</div></div>
         </div>
-        <h3 style="margin:0 0 .5rem;font-size:1rem">Client Share Portal</h3>
-        <div class="cyber-panel" style="padding:.75rem;margin-bottom:1rem">
+        <h3 class="dg-subhead">Client Share Portal</h3>
+        <div class="dg-note">
           <div class="muted small">Create a read-only link with the client's domain portfolio, expiry states, and TLS status. Internal notes and workspace data stay private. Links can be revoked at any time.</div>
-          <div class="dg-toolbar" style="margin-top:.55rem">
+          <div class="dg-toolbar mt-sm">
             <select class="dg-select" style="max-width:190px" [(ngModel)]="shareDays" [ngModelOptions]="{standalone:true}">
               <option [ngValue]="7">7 days</option><option [ngValue]="30">30 days</option><option [ngValue]="90">90 days</option><option [ngValue]="365">365 days</option>
             </select>
@@ -80,9 +80,9 @@
                 <button class="dg-btn sm danger" (click)="revokeShare(share)" [disabled]="shareBusy()">Revoke</button>
               }
             </div>
-          } @empty { <div class="muted small" style="margin-top:.55rem">No share links have been created for this client.</div> }
+          } @empty { <div class="muted small mt-sm">No share links have been created for this client.</div> }
         </div>
-        <h3 style="margin:0 0 .5rem;font-size:1rem">Associated Domains</h3>
+        <h3 class="dg-subhead">Associated Domains</h3>
         <div class="dg-table-wrap">
           <table class="dg-table" style="min-width:0"><thead><tr><th>Domain</th><th>Status</th><th>Expiration</th></tr></thead><tbody>
             @for (d of domainsFor(viewing()!.id); track d.id) {
@@ -95,9 +95,9 @@
   </div>
 }
 @if (deleting()) {
-  <div class="dg-modal-backdrop" (click)="deleting.set(null)"><div class="dg-modal" style="width:min(460px,100%)" (click)="$event.stopPropagation()">
-    <div class="dg-modal-header"><h2 style="margin:0;font-size:1.05rem">Delete client?</h2></div>
-    <div class="dg-modal-body"><p style="margin:0;color:var(--text-muted)">This will permanently remove <strong>{{ deleting()!.company }}</strong> and its associated domains, monitoring history, renewal records, and alerts.</p></div>
+  <div class="dg-modal-backdrop" (click)="deleting.set(null)"><div class="dg-modal sm" (click)="$event.stopPropagation()">
+    <div class="dg-modal-header"><h2>Delete client?</h2></div>
+    <div class="dg-modal-body"><p class="muted m0">This will permanently remove <strong>{{ deleting()!.company }}</strong> and its associated domains, monitoring history, renewal records, and alerts.</p></div>
     <div class="dg-modal-footer"><button class="dg-btn" (click)="deleting.set(null)">Cancel</button><button class="dg-btn danger" (click)="doDelete()">Delete</button></div>
   </div></div>
 }

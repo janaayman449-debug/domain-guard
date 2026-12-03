@@ -37,7 +37,7 @@ export class MonitoringPageComponent {
   async refresh(){
     try {
       await this.data.refreshWorkspace();
-      this.toast.info('Monitoring refreshed', 'The latest MongoDB monitoring data was loaded.');
+      this.toast.info('Monitoring refreshed', 'The latest workspace monitoring data was loaded.');
     } catch (error) {
       this.toast.error('Refresh failed', error instanceof Error ? error.message : 'The request failed.');
     }
@@ -99,7 +99,7 @@ export class MonitoringPageComponent {
       this.push(`[OK] VERIFIED: ${summary.succeeded}`);
       if (summary.noExpiry) this.push(`[WARN] NO EXPIRY PUBLISHED: ${summary.noExpiry}`);
       if (summary.failed) this.push(`[ERR] FAILED: ${summary.failed}`);
-      this.push('[SYS] RESULTS PERSISTED IN MONGODB');
+      this.push('[SYS] RESULTS PERSISTED TO WORKSPACE HISTORY');
       this.scanResult.set(
         `${summary.checked} domain(s) checked. Verified: ${summary.succeeded}, no expiry published: ${summary.noExpiry}, failed: ${summary.failed}. No dates were invented.`,
       );
@@ -142,7 +142,7 @@ export class MonitoringPageComponent {
       if (summary.expired) this.push(`[ERR] EXPIRED: ${summary.expired}`);
       if (summary.invalid) this.push(`[ERR] NOT TRUSTED: ${summary.invalid}`);
       if (summary.unreachable) this.push(`[WARN] UNREACHABLE: ${summary.unreachable}`);
-      this.push('[SYS] RESULTS PERSISTED IN MONGODB');
+      this.push('[SYS] RESULTS PERSISTED TO WORKSPACE HISTORY');
       this.scanResult.set(
         `${summary.checked} certificate(s) checked. Valid: ${summary.valid}, expiring: ${summary.expiring}, expired: ${summary.expired}, invalid: ${summary.invalid}, unreachable: ${summary.unreachable}.`,
       );
