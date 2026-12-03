@@ -19,6 +19,9 @@ yarn-error.log
 coverage/
 *.log
 
+# Vercel CLI project link
+.vercel/
+
 # IDEs and editors
 .idea/
 .project
@@ -50,3 +53,5 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+.vercel
+.env*
