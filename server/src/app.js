@@ -40,17 +40,16 @@ app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 app.use(mongoSanitize);
 
 if (!config.isTest) {
+  // Bearer share tokens live in the URL; never persist them in logs.
+  morgan.token('safeurl', (req) =>
+    String(req.originalUrl || req.url || '').replace(
+      /\/api\/public\/shares\/[0-9a-f]{16,}/i,
+      '/api/public/shares/[redacted]',
+    ),
+  );
   app.use(
     morgan(':method :safeurl :status :res[content-length] - :response-time ms', {
       stream: { write: (message) => logger.info(message.trim()) },
-      tokens: {
-        // Bearer share tokens live in the URL; never persist them in logs.
-        safeurl: (tokens, req, res) =>
-          String(tokens.url(req, res) || '').replace(
-            /\/api\/public\/shares\/[0-9a-f]{16,}/i,
-            '/api/public/shares/[redacted]',
-          ),
-      },
     }),
   );
 }
