@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type { ApiEnvelope } from './api.types';
 import type { User } from './models';
+import { TokenService } from './token.service';
 
 const TOKEN_KEY = 'domainguard_token';
 const USER_KEY = 'domainguard_user';
@@ -35,24 +36,28 @@ export type QueryParams = Record<string, string | number | boolean | null | unde
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
+  private readonly tokens = inject(TokenService);
 
   hasToken(): boolean {
     return Boolean(this.getToken());
   }
 
   getToken(): string | null {
-    return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY);
+    return this.tokens.get();
   }
 
-  setToken(token: string, persist = true): void {
-    this.clearToken();
-    if (persist) localStorage.setItem(TOKEN_KEY, token);
-    else sessionStorage.setItem(TOKEN_KEY, token);
+  setToken(token: string, _persist = true): void {
+    this.tokens.set(token);
   }
 
   clearToken(): void {
-    localStorage.removeItem(TOKEN_KEY);
-    sessionStorage.removeItem(TOKEN_KEY);
+    this.tokens.clear();
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(TOKEN_KEY);
+    } catch {
+      // Storage unavailable; in-memory token already cleared.
+    }
   }
 
   getStoredUser(): User | null {
@@ -78,6 +83,7 @@ export class ApiService {
         this.http.get<ApiEnvelope<T>>(`${API_BASE}${path}`, {
           headers: this.headers(),
           params: this.params(params),
+          withCredentials: true,
         }),
       );
     } catch (error) {
@@ -88,7 +94,10 @@ export class ApiService {
   async post<T>(path: string, body: unknown = {}): Promise<ApiEnvelope<T>> {
     try {
       return await firstValueFrom(
-        this.http.post<ApiEnvelope<T>>(`${API_BASE}${path}`, body, { headers: this.headers() }),
+        this.http.post<ApiEnvelope<T>>(`${API_BASE}${path}`, body, {
+          headers: this.headers(),
+          withCredentials: true,
+        }),
       );
     } catch (error) {
       throw this.toApiError(error);
@@ -98,7 +107,10 @@ export class ApiService {
   async put<T>(path: string, body: unknown = {}): Promise<ApiEnvelope<T>> {
     try {
       return await firstValueFrom(
-        this.http.put<ApiEnvelope<T>>(`${API_BASE}${path}`, body, { headers: this.headers() }),
+        this.http.put<ApiEnvelope<T>>(`${API_BASE}${path}`, body, {
+          headers: this.headers(),
+          withCredentials: true,
+        }),
       );
     } catch (error) {
       throw this.toApiError(error);
@@ -108,7 +120,10 @@ export class ApiService {
   async patch<T>(path: string, body: unknown = {}): Promise<ApiEnvelope<T>> {
     try {
       return await firstValueFrom(
-        this.http.patch<ApiEnvelope<T>>(`${API_BASE}${path}`, body, { headers: this.headers() }),
+        this.http.patch<ApiEnvelope<T>>(`${API_BASE}${path}`, body, {
+          headers: this.headers(),
+          withCredentials: true,
+        }),
       );
     } catch (error) {
       throw this.toApiError(error);
@@ -121,6 +136,7 @@ export class ApiService {
         this.http.delete<ApiEnvelope<T>>(`${API_BASE}${path}`, {
           headers: this.headers(),
           params: this.params(params),
+          withCredentials: true,
         }),
       );
     } catch (error) {
@@ -135,6 +151,7 @@ export class ApiService {
           headers: this.headers(),
           params: this.params(params),
           responseType: 'blob',
+          withCredentials: true,
         }),
       );
     } catch (error) {

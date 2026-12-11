@@ -1,7 +1,6 @@
 import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AuthService } from '../../core/auth.service';
 import { DataService } from '../../core/data.service';
 import { ToastService } from '../../core/toast.service';
 import type {
@@ -58,7 +57,6 @@ export class IntelligencePageComponent implements OnInit, OnDestroy {
   private pollBusy = false;
 
   constructor(
-    private auth: AuthService,
     private data: DataService,
     private route: ActivatedRoute,
     private toast: ToastService,

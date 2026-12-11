@@ -34,7 +34,7 @@ pages/domains/
 
 ## Prerequisites
 
-- Node.js 18.17 or newer
+- Node.js `^22.22.3 || ^24.15.0 || >=26.0.0` (required by Angular CLI 22.2.6)
 - MongoDB 6/7/8 locally, or a MongoDB Atlas connection string
 - SMTP credentials only if you want email delivery
 - A Meta WhatsApp Cloud API token, phone-number ID and approved template only if you want WhatsApp delivery
@@ -172,7 +172,7 @@ Import the Postman collection and environment, select **DomainGuard Local**, the
 ## Tests and builds
 
 ```powershell
-# API integration + RDAP/TLS/intelligence/WhatsApp/import/audit tests (52 tests)
+# API integration + RDAP/TLS/intelligence/WhatsApp/import/audit tests (129 tests)
 npm run test:api
 
 # Angular unit tests

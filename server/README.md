@@ -6,7 +6,7 @@ This is **not** a mock API. Application data is stored in MongoDB, passwords are
 
 ## Stack
 
-- Node.js 18.17+ / Express 4
+- Node.js `^22.22.3 || ^24.15.0 || >=26.0.0` / Express 4 (Angular CLI 22.2.6)
 - MongoDB + Mongoose
 - JWT authentication + bcryptjs
 - Live RDAP via the IANA bootstrap registry (`data.iana.org/rdap/dns.json`)
@@ -62,7 +62,7 @@ server/
 
 ## Prerequisites
 
-- Node.js 18.17 or newer
+- Node.js `^22.22.3 || ^24.15.0 || >=26.0.0` (required by Angular CLI 22.2.6)
 - MongoDB 6/7/8 running locally, or a MongoDB Atlas connection string
 - SMTP credentials only if you want email delivery. Email is never simulated; without SMTP the in-app notification persists and `emailStatus` is `not_configured`.
 - A Meta WhatsApp Cloud API access token, phone-number ID and approved template only if you want WhatsApp delivery. Without them, `whatsappStatus` is `not_configured`.
@@ -469,7 +469,7 @@ Reports are generated from MongoDB with real filters and pagination:
 npm run test:api
 ```
 
-Current suite: **52 tests, 52 passing** (integration, RDAP, TLS, intelligence, public tools, WhatsApp, CSV and audit tests).
+Current suite: **75 tests, 75 passing** (integration, RDAP, TLS, intelligence, public tools, WhatsApp, CSV and audit tests).
 
 It covers:
 

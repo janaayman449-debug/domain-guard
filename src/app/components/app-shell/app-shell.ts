@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, computed, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { DataService } from '../../core/data.service';
@@ -11,6 +11,7 @@ import { DataService } from '../../core/data.service';
   styleUrl: './app-shell.css'
 })
 export class AppShellComponent implements OnInit, OnDestroy {
+  @ViewChild('menuBtn') menuButton?: ElementRef<HTMLButtonElement>;
   navOpen = signal(false);
   collapsed = signal(false);
   now = signal(this.fmtNow());
@@ -27,6 +28,13 @@ export class AppShellComponent implements OnInit, OnDestroy {
     if (role) void this.data.ensureLoaded(role);
   }
   ngOnDestroy() { clearInterval(this.timer); }
+  @HostListener('window:keydown', ['$event'])
+  onKeydown(event: KeyboardEvent) {
+    if (event.key === 'Escape' && this.navOpen()) {
+      this.navOpen.set(false);
+      this.menuButton?.nativeElement.focus();
+    }
+  }
   retry() { void this.data.refreshWorkspace(); }
   private fmtNow() { return new Date().toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
   initials() { return (this.auth.user()?.name || 'U').split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase(); }

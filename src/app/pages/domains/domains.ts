@@ -7,10 +7,11 @@ import { Domain } from '../../core/models';
 import { downloadBlob, formatDate, matches } from '../../core/utils';
 import { ToastService } from '../../core/toast.service';
 import { StatusBadgeComponent } from '../../components/status-badge/status-badge';
+import { DialogA11yDirective } from '../../core/dialog-a11y.directive';
 
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink, StatusBadgeComponent],
+  imports: [FormsModule, RouterLink, StatusBadgeComponent, DialogA11yDirective],
   templateUrl: './domains.html',
   styleUrl: './domains.css'
 })

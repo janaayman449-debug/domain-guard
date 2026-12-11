@@ -19,8 +19,8 @@
   </tbody></table></div>
 </div>
 @if (formOpen()) {
-  <div class="dg-modal-backdrop" (click)="formOpen.set(false)"><div class="dg-modal md" (click)="$event.stopPropagation()">
-    <div class="dg-modal-header"><h2>{{ editingId() ? 'Edit Member' : 'Add Member' }}</h2><button class="dg-btn sm ghost" (click)="formOpen.set(false)">×</button></div>
+  <div class="dg-modal-backdrop" (click)="formOpen.set(false)"><div class="dg-modal md" (click)="$event.stopPropagation()" dgDialog role="dialog" aria-modal="true" aria-labelledby="team-form-title" (dg-escape)="formOpen.set(false)">
+    <div class="dg-modal-header"><h2 id="team-form-title">{{ editingId() ? 'Edit Member' : 'Add Member' }}</h2><button class="dg-btn sm ghost" aria-label="Close dialog" (click)="formOpen.set(false)">×</button></div>
     <form (ngSubmit)="save()"><div class="dg-modal-body dg-grid dg-grid-2">
       <div class="dg-field"><label class="dg-label">Name</label><input class="dg-input" name="name" [(ngModel)]="form.name" required />@if(submitted()&&form.name.trim().length<2){<div class="dg-error">Use at least 2 characters.</div>}@else{<div class="dg-error"></div>}</div>
       <div class="dg-field"><label class="dg-label">Email</label><input class="dg-input" name="email" [(ngModel)]="form.email" [disabled]="!!editingId()" required />@if(submitted()&&!validEmail()){<div class="dg-error">Enter a valid email address.</div>}@else{<div class="dg-error"></div>}</div>

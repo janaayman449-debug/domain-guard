@@ -35,6 +35,12 @@ router.post(
   controller.login,
 );
 
+router.post('/refresh', authLimiter, controller.refresh);
+
+router.post('/logout', authLimiter, controller.logout);
+
+router.post('/csrf-bootstrap', authLimiter, controller.csrfBootstrap);
+
 router.get('/me', protect, controller.me);
 
 router.put(

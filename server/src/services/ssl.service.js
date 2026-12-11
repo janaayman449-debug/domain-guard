@@ -8,31 +8,135 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Scanning arbitrary hostnames must not reach loopback, private, link-local,
 // CGNAT, multicast or cloud metadata addresses. This applies to both candidate
-// lookalikes and registered domains.
-function isBlockedAddress(address) {
-  if (!address) return true;
-  if (net.isIPv4(address)) {
-    const [a, b] = address.split('.').map(Number);
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    if (a === 198 && (b === 18 || b === 19)) return true;
-    if (a >= 224) return true;
-    return false;
+// lookalikes and registered domains. Addresses are parsed into their binary
+// form so expanded IPv6, IPv4-mapped, IPv4-translated, NAT64 and 6to4 forms
+// cannot bypass the checks through textual variations.
+const BLOCKED_IPV4_RANGES = [
+  ['0.0.0.0', 8], // "this" network / unspecified
+  ['10.0.0.0', 8], // private
+  ['100.64.0.0', 10], // CGNAT
+  ['127.0.0.0', 8], // loopback
+  ['169.254.0.0', 16], // link-local / metadata
+  ['172.16.0.0', 12], // private
+  ['192.0.0.0', 24], // IETF protocol assignments
+  ['192.0.2.0', 24], // documentation
+  ['192.88.99.0', 24], // deprecated 6to4 relay anycast
+  ['192.168.0.0', 16], // private
+  ['198.18.0.0', 15], // benchmarking
+  ['198.51.100.0', 24], // documentation
+  ['203.0.113.0', 24], // documentation
+  ['224.0.0.0', 4], // multicast
+  ['240.0.0.0', 4], // reserved and broadcast
+];
+
+function ipv4ToNumber(address) {
+  if (!net.isIPv4(address)) return null;
+  const parts = address.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
+    return null;
+  }
+  return ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0;
+}
+
+function ipv4InRange(value, base, bits) {
+  const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
+  return (value & mask) === (base & mask);
+}
+
+function isBlockedIPv4(address) {
+  const value = ipv4ToNumber(address);
+  if (value === null) return true;
+  return BLOCKED_IPV4_RANGES.some(([base, bits]) => ipv4InRange(value, ipv4ToNumber(base), bits));
+}
+
+function ipv4FromGroups(high, low) {
+  return `${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`;
+}
+
+/**
+ * Parse an IPv6 address into eight 16-bit groups. Dotted IPv4 suffixes are
+ * expanded first so both ::ffff:127.0.0.1 and ::ffff:7f00:1 are accepted.
+ */
+function ipv6Groups(address) {
+  let value = String(address || '').trim().toLowerCase();
+  const zoneIndex = value.indexOf('%');
+  if (zoneIndex !== -1) value = value.slice(0, zoneIndex);
+  if (!net.isIPv6(value)) return null;
+
+  const lastColon = value.lastIndexOf(':');
+  const lastPart = value.slice(lastColon + 1);
+  if (net.isIPv4(lastPart)) {
+    const ipv4 = ipv4ToNumber(lastPart);
+    if (ipv4 === null) return null;
+    value = `${value.slice(0, lastColon + 1)}${(ipv4 >>> 16).toString(16)}:${(ipv4 & 0xffff).toString(16)}`;
   }
 
-  const value = String(address).toLowerCase();
-  if (value === '::1' || value === '::') return true;
-  if (value.startsWith('fe80:') || value.startsWith('fec0:')) return true;
-  if (value.startsWith('fc') || value.startsWith('fd')) return true;
-  if (value.startsWith('ff')) return true;
-  if (value.startsWith('::ffff:')) {
-    const mapped = value.slice(7);
-    if (net.isIPv4(mapped)) return isBlockedAddress(mapped);
+  const pieces = value.split('::');
+  if (pieces.length > 2) return null;
+  const left = pieces[0] ? pieces[0].split(':') : [];
+  const right = pieces.length === 2 && pieces[1] ? pieces[1].split(':') : [];
+  const hasCompression = pieces.length === 2;
+  if (left.length + right.length > 8) return null;
+
+  const missing = 8 - left.length - right.length;
+  if (!hasCompression && missing !== 0) return null;
+  const groups = [
+    ...left,
+    ...Array(hasCompression ? missing : 0).fill('0'),
+    ...right,
+  ].map((part) => (/^[0-9a-f]{1,4}$/.test(part) ? parseInt(part, 16) : NaN));
+
+  return groups.length === 8 && groups.every((group) => Number.isInteger(group)) ? groups : null;
+}
+
+function isBlockedIPv6(address) {
+  const groups = ipv6Groups(address);
+  if (!groups) return true;
+  const [first, second] = groups;
+
+  // :: and ::1
+  if (groups.every((group) => group === 0)) return true;
+  if (groups.slice(0, 7).every((group) => group === 0) && groups[7] === 1) return true;
+
+  // IPv4-mapped ::ffff:0:0/96, IPv4-translated ::ffff:0:0:0/96 and deprecated
+  // IPv4-compatible ::/96. The translated prefix is special-use and must never
+  // be treated as an ordinary public IPv6 destination.
+  if (groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff) {
+    return isBlockedIPv4(ipv4FromGroups(groups[6], groups[7]));
   }
+  if (groups.slice(0, 4).every((group) => group === 0) && groups[4] === 0xffff && groups[5] === 0) {
+    return true;
+  }
+  if (groups.slice(0, 6).every((group) => group === 0)) return true;
+
+  if ((first & 0xfe00) === 0xfc00) return true; // unique-local fc00::/7
+  if ((first & 0xffc0) === 0xfe80) return true; // link-local fe80::/10
+  if ((first & 0xffc0) === 0xfec0) return true; // deprecated site-local fec0::/10
+  if ((first & 0xff00) === 0xff00) return true; // multicast ff00::/8
+
+  // 6to4 embeds an IPv4 address in bits 16-47.
+  if (first === 0x2002) return isBlockedIPv4(ipv4FromGroups(groups[1], groups[2]));
+
+  // NAT64 prefixes are special-use and can embed an IPv4 destination.
+  if (first === 0x0064 && second === 0xff9b) return true;
+
+  // IETF protocol assignments (including Teredo, benchmarking and ORCHID),
+  // documentation, discard-only, 6bone and the newer documentation prefix.
+  if (first === 0x2001 && second <= 0x01ff) return true;
+  if (first === 0x2001 && second === 0x0db8) return true;
+  if (first === 0x0100 && groups.slice(1, 4).every((group) => group === 0)) return true;
+  if (first === 0x3ffe) return true;
+  if (first === 0x3fff && second <= 0x0fff) return true;
+
   return false;
+}
+
+function isBlockedAddress(address) {
+  if (!address) return true;
+  const value = String(address).trim();
+  if (net.isIPv4(value)) return isBlockedIPv4(value);
+  if (net.isIPv6(value) || value.includes(':')) return isBlockedIPv6(value);
+  return true;
 }
 
 function blockedAddressError() {
@@ -41,14 +145,31 @@ function blockedAddressError() {
   return error;
 }
 
+/**
+ * Validate the complete DNS response, not just the first address. A response
+ * containing any blocked address is rejected so a public answer cannot be
+ * used to mask an internal one.
+ */
+function validateResolvedAddresses(addresses) {
+  const list = Array.isArray(addresses) ? addresses : [];
+  if (!list.length) throw blockedAddressError();
+  for (const entry of list) {
+    const address = typeof entry === 'string' ? entry : entry?.address;
+    if (isBlockedAddress(address)) throw blockedAddressError();
+  }
+  return list;
+}
+
 function safeLookup(hostname, options, callback) {
   dns.lookup(hostname, { all: true, verbatim: true }, (error, addresses) => {
     if (error) return callback(error);
-    const list = Array.isArray(addresses) ? addresses : [];
-    const allowed = list.filter((entry) => !isBlockedAddress(entry.address));
-    if (!allowed.length) return callback(blockedAddressError());
-    if (options && options.all) return callback(null, allowed);
-    return callback(null, allowed[0].address, allowed[0].family);
+    try {
+      const list = validateResolvedAddresses(addresses);
+      if (options && options.all) return callback(null, list);
+      return callback(null, list[0].address, list[0].family);
+    } catch (lookupError) {
+      return callback(lookupError);
+    }
   });
 }
 
@@ -164,6 +285,11 @@ function checkCertificate(domainName, options = {}) {
       unreachable('SSL_INVALID_DOMAIN', 'A valid domain name is required for a TLS check.'),
     );
   }
+  if (net.isIP(host) && isBlockedAddress(host)) {
+    return Promise.resolve(
+      unreachable('SSL_BLOCKED_ADDRESS', blockedAddressError().message),
+    );
+  }
 
   return new Promise((resolve) => {
     let settled = false;
@@ -196,6 +322,15 @@ function checkCertificate(domainName, options = {}) {
       return finish(unreachable('SSL_CONNECTION_FAILED', truncate(error.message, 1000)));
     }
 
+    const rejectBlockedRemote = () => {
+      const remote = socket?.remoteAddress;
+      if (remote && isBlockedAddress(remote)) {
+        finish(unreachable('SSL_BLOCKED_ADDRESS', blockedAddressError().message));
+        return true;
+      }
+      return false;
+    };
+
     if (socket && typeof socket.setTimeout === 'function') {
       socket.setTimeout(timeoutMs);
     }
@@ -215,7 +350,10 @@ function checkCertificate(domainName, options = {}) {
       return finish(unreachable('SSL_CONNECTION_FAILED', 'TLS socket could not be created.'));
     }
 
+    socket.once('connect', rejectBlockedRemote);
+
     socket.once('secureConnect', () => {
+      if (rejectBlockedRemote()) return;
       try {
         const peer = socket.getPeerCertificate(true);
         const validFrom = dateOrNull(peer?.valid_from);
@@ -307,4 +445,6 @@ module.exports = {
   checkCertificate,
   buildMessage,
   isBlockedAddress,
+  validateResolvedAddresses,
+  safeLookup,
 };

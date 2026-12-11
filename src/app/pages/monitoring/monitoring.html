@@ -33,8 +33,8 @@
 </div>
 
 @if (scanOpen()) {
-  <div class="dg-modal-backdrop"><div class="dg-modal">
-    <div class="dg-modal-header"><h2>SCAN IN PROGRESS</h2><span class="dg-badge" [class.active]="scanDone()" [class.warning]="!scanDone()">{{ scanDone() ? 'COMPLETE' : 'RUNNING' }}</span></div>
+  <div class="dg-modal-backdrop"><div class="dg-modal" dgDialog role="dialog" aria-modal="true" aria-labelledby="monitoring-scan-title">
+    <div class="dg-modal-header"><h2 id="monitoring-scan-title">SCAN IN PROGRESS</h2><span class="dg-badge" [class.active]="scanDone()" [class.warning]="!scanDone()">{{ scanDone() ? 'COMPLETE' : 'RUNNING' }}</span></div>
     <div class="dg-modal-body">
       <div class="scan-target mono mb-md">TARGET: <span class="neon-text">{{ scanTarget() }}</span> <span class="muted">// LIVE REGISTRY CHECK + PERSISTED HISTORY</span></div>
       <div class="progress"><div class="progress-bar"><i [style.width.%]="scanProgress()"></i></div><div class="mono small muted" style="margin-top:.35rem">{{ scanDone() ? '100' : scanProgress() }}% // {{ scanDone() ? 'result committed to monitoring history' : 'querying registry...' }}</div></div>
@@ -49,8 +49,8 @@
 }
 
 @if (historyFor()) {
-  <div class="dg-modal-backdrop" (click)="historyFor.set(null)"><div class="dg-modal" (click)="$event.stopPropagation()">
-    <div class="dg-modal-header"><h2>SCAN HISTORY — <span class="mono neon-text">{{ historyFor()!.name }}</span></h2><button class="dg-btn sm ghost" (click)="historyFor.set(null)">✕</button></div>
+  <div class="dg-modal-backdrop" (click)="historyFor.set(null)"><div class="dg-modal" (click)="$event.stopPropagation()" dgDialog role="dialog" aria-modal="true" aria-labelledby="monitoring-history-title" (dg-escape)="historyFor.set(null)">
+    <div class="dg-modal-header"><h2 id="monitoring-history-title">SCAN HISTORY — <span class="mono neon-text">{{ historyFor()!.name }}</span></h2><button class="dg-btn sm ghost" aria-label="Close dialog" (click)="historyFor.set(null)">✕</button></div>
     <div class="dg-modal-body" style="display:flex;flex-direction:column;gap:.6rem">
       @for (h of historyFor()!.history; track h.id) {
         <div class="list-item">

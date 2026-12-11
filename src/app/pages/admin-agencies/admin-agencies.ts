@@ -5,10 +5,11 @@ import { Agency } from '../../core/models';
 import { formatDate, matches } from '../../core/utils';
 import { StatusBadgeComponent } from '../../components/status-badge/status-badge';
 import { ToastService } from '../../core/toast.service';
+import { DialogA11yDirective } from '../../core/dialog-a11y.directive';
 
 @Component({
   standalone: true,
-  imports: [FormsModule, StatusBadgeComponent],
+  imports: [FormsModule, StatusBadgeComponent, DialogA11yDirective],
   templateUrl: './admin-agencies.html',
   styleUrl: './admin-agencies.css'
 })

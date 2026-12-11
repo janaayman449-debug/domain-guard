@@ -12,7 +12,6 @@ import type {
   ApiIntelligenceCandidate,
   ApiIntelligenceScan,
   ApiIntelligenceScanResult,
-  ApiMeResponse,
   ApiMeta,
   ApiMonitoringCheck,
   ApiMonitoringSummary,
@@ -548,13 +547,6 @@ export class DataService {
     return member;
   }
 
-  async deactivateTeamMember(id: string): Promise<TeamMember> {
-    const response = await this.api.delete<{ member: ApiUser }>(`/team/${id}`);
-    const member = mapTeamMember(response.data.member);
-    this._teamMembers.update((items) => items.map((item) => (item.id === id ? member : item)));
-    return member;
-  }
-
   // -------------------------------------------------------------------- admin
 
   async setAgencyStatus(id: string, status: Agency['status']): Promise<void> {
@@ -711,13 +703,6 @@ export class DataService {
       params,
     );
     return { candidates: response.data.candidates || [], meta: response.meta };
-  }
-
-  async getIntelligenceCandidate(id: string): Promise<ApiIntelligenceCandidate> {
-    const response = await this.api.get<{ candidate: ApiIntelligenceCandidate }>(
-      `/intelligence/candidates/${id}`,
-    );
-    return response.data.candidate;
   }
 
   async rescanIntelligenceScan(id: string): Promise<ApiIntelligenceScanResult> {

@@ -11,6 +11,37 @@ function truncate(value, max = 1000) {
   return String(value || '').slice(0, max);
 }
 
+/**
+ * Apply one TLS result to the domain's current cache. A failed handshake must
+ * not keep presenting the previous certificate expiry as if it was just
+ * verified. The incident start is retained across repeated unreachable checks
+ * so one continuous outage produces one notification series.
+ */
+function applySslResult(domain, result = {}, checkedAt = new Date()) {
+  const previousStatus = domain.sslStatus;
+  const status = result.status || 'Unknown';
+
+  domain.sslStatus = status;
+  domain.sslExpirationDate = result.validTo || null;
+  domain.sslIssuer = truncate(result.issuer, 300);
+  domain.sslSubject = truncate(result.subject, 300);
+  domain.sslProtocol = truncate(result.protocol, 40);
+  domain.sslFingerprintSha256 = truncate(result.fingerprintSha256, 200);
+  domain.lastSslCheckedAt = checkedAt;
+  domain.lastSslMessage = truncate(result.message);
+  domain.lastSslErrorCode = truncate(result.errorCode, 80);
+
+  if (status === 'Unreachable') {
+    if (previousStatus !== 'Unreachable' || !domain.sslUnreachableSince) {
+      domain.sslUnreachableSince = checkedAt;
+    }
+  } else {
+    domain.sslUnreachableSince = null;
+  }
+
+  return domain;
+}
+
 async function performSslCheck(domain, options = {}) {
   const trigger = options.trigger || 'manual';
   const checkedBy = options.userId || null;
@@ -22,15 +53,7 @@ async function performSslCheck(domain, options = {}) {
     port: options.port,
   });
 
-  domain.sslStatus = result.status;
-  if (result.validTo) domain.sslExpirationDate = result.validTo;
-  domain.sslIssuer = truncate(result.issuer, 300);
-  domain.sslSubject = truncate(result.subject, 300);
-  domain.sslProtocol = truncate(result.protocol, 40);
-  domain.sslFingerprintSha256 = truncate(result.fingerprintSha256, 200);
-  domain.lastSslCheckedAt = checkedAt;
-  domain.lastSslMessage = truncate(result.message);
-  domain.lastSslErrorCode = truncate(result.errorCode, 80);
+  applySslResult(domain, result, checkedAt);
   await domain.save();
 
   const check = await SslCheck.create({
@@ -151,4 +174,4 @@ async function checkAllSsl(workspaceId = null, options = {}) {
   return summary;
 }
 
-module.exports = { performSslCheck, checkSslByDomainId, checkAllSsl };
+module.exports = { applySslResult, performSslCheck, checkSslByDomainId, checkAllSsl };

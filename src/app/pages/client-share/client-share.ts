@@ -49,8 +49,4 @@ export class ClientSharePageComponent {
       this.loading.set(false);
     }
   }
-
-  domainClass(value: string): string {
-    return value.toLowerCase().replace(/\s+/g, '-');
-  }
 }

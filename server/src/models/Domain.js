@@ -42,6 +42,9 @@ const domainSchema = new mongoose.Schema(
     lastSslCheckedAt: { type: Date, default: null },
     lastSslMessage: { type: String, trim: true, maxlength: 1000, default: '' },
     lastSslErrorCode: { type: String, trim: true, maxlength: 80, default: '' },
+    // Internal incident marker used to deduplicate continuing unreachable TLS
+    // alerts. It is not exposed by the public domain DTO.
+    sslUnreachableSince: { type: Date, default: null },
 
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   },

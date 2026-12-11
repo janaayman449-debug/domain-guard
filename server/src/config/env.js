@@ -40,8 +40,14 @@ module.exports = Object.freeze({
   jwt: {
     secret: jwtSecret,
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
+    accessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
     issuer: process.env.JWT_ISSUER || 'domainguard-api',
     audience: process.env.JWT_AUDIENCE || 'domainguard-web',
+  },
+  auth: {
+    refreshTokenTtlDays: number(process.env.REFRESH_TOKEN_TTL_DAYS, 7),
+    maxSessionsPerUser: number(process.env.MAX_SESSIONS_PER_USER, 5),
+    rotationGraceMs: number(process.env.REFRESH_ROTATION_GRACE_MS, 10000),
   },
   corsOrigins,
   rateLimit: {
@@ -177,7 +183,7 @@ module.exports = Object.freeze({
     superAdminName: process.env.SUPER_ADMIN_NAME || 'Platform Administrator',
     superAdminEmail: process.env.SUPER_ADMIN_EMAIL || '',
     superAdminPassword: process.env.SUPER_ADMIN_PASSWORD || '',
-    demoData: bool(process.env.SEED_DEMO_DATA, true),
+    demoData: bool(process.env.SEED_DEMO_DATA, false),
     demoPassword: process.env.SEED_DEMO_PASSWORD || 'DemoPass123!',
   },
   trustProxy: number(process.env.TRUST_PROXY, 1),

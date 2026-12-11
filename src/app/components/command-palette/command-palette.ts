@@ -9,14 +9,15 @@ interface Cmd { label: string; hint: string; path?: string; action?: () => void;
   selector: 'dg-command-palette',
   standalone: true,
   imports: [FormsModule],
-  templateUrl: './command-palette.html',
-  styleUrl: './command-palette.css'
+  templateUrl: './command-palette.html'
 })
 export class CommandPaletteComponent {
   @ViewChild('q') input?: ElementRef<HTMLInputElement>;
+  @ViewChild('palette') palette?: ElementRef<HTMLElement>;
   open = signal(false);
   query = signal('');
   idx = signal(0);
+  private triggerElement: HTMLElement | null = null;
 
   private all = computed<Cmd[]>(() => {
     const u = this.auth.user();
@@ -67,8 +68,12 @@ export class CommandPaletteComponent {
   onGlobal(e: KeyboardEvent) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
+      if (!this.open()) {
+        this.triggerElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      }
       this.open.update(v => !v);
       if (this.open()) { this.query.set(''); this.idx.set(0); setTimeout(() => this.input?.nativeElement?.focus(), 0); }
+      else { this.restoreFocus(); }
     }
     if (e.key === 'Escape' && this.open()) { e.preventDefault(); this.close(); }
   }
@@ -80,6 +85,24 @@ export class CommandPaletteComponent {
     if (e.key === 'Enter') { e.preventDefault(); const c = list[this.idx()]; if (c) this.run(c); }
   }
 
+  onPaletteKeydown(e: KeyboardEvent) {
+    if (e.key !== 'Tab') return;
+    const host = this.palette?.nativeElement;
+    if (!host) return;
+    const items = Array.from(
+      host.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), a[href]'),
+    ).filter((el) => el.offsetParent !== null);
+    if (!items.length) { e.preventDefault(); return; }
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+
   run(c: Cmd) { this.close(); if (c.action) c.action(); else if (c.path) this.router.navigateByUrl(c.path); }
-  close() { this.open.set(false); }
+  close() { this.open.set(false); this.restoreFocus(); }
+  private restoreFocus() {
+    if (this.triggerElement?.isConnected) this.triggerElement.focus();
+    this.triggerElement = null;
+  }
 }

@@ -1,7 +1,7 @@
 @if (open()) {
   <div class="cmdk-backdrop" (click)="close()" (keydown.escape)="close()">
-    <div class="cmdk" (click)="$event.stopPropagation()" role="dialog" aria-label="Command palette">
-      <input #q class="cmdk-input" placeholder="Type a command or destination…" [ngModel]="query()" (ngModelChange)="query.set($event); idx.set(0)" (keydown)="onKey($event)" />
+    <div #palette class="cmdk" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-label="Command palette" (keydown)="onPaletteKeydown($event)">
+      <input #q class="cmdk-input" placeholder="Type a command or destination…" aria-label="Search commands" [ngModel]="query()" (ngModelChange)="query.set($event); idx.set(0)" (keydown)="onKey($event)" />
       <div class="cmdk-list">
         @for (c of filtered(); track c.label; let i = $index) {
           <button class="cmdk-item" [class.active]="i===idx()" (click)="run(c)" (mouseenter)="idx.set(i)">

@@ -6,8 +6,7 @@ import { AuthService } from '../../core/auth.service';
 @Component({
   standalone: true,
   imports: [FormsModule, RouterLink],
-  templateUrl: './login.html',
-  styleUrl: './login.css'
+  templateUrl: './login.html'
 })
 export class LoginPageComponent {
   email = '';

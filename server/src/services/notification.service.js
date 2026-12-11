@@ -212,7 +212,9 @@ function expiryNotification(domain, workspaceId) {
 
 function sslNotification(domain, result = {}) {
   const status = result.status || domain.sslStatus;
-  const expiry = domain.sslExpirationDate || result.validTo || null;
+  // An unreachable check has no certificate expiry. Never reuse an old date to
+  // make the incident look like a verified certificate result.
+  const expiry = status === 'Unreachable' ? null : domain.sslExpirationDate || result.validTo || null;
   const remaining = expiry ? daysUntil(expiry) : null;
   const detail = result.message || domain.lastSslMessage || '';
 
@@ -239,7 +241,11 @@ function sslNotification(domain, result = {}) {
     return null;
   }
 
-  const keyDate = expiry || new Date();
+  // Unreachable is an incident, not a daily certificate fact. Use the incident
+  // start so repeated scheduled checks do not create duplicate alerts, while a
+  // recovery followed by a new outage still creates a new alert.
+  const incidentStart = status === 'Unreachable' ? domain.sslUnreachableSince || domain.lastSslCheckedAt : null;
+  const keyDate = incidentStart ? new Date(incidentStart).toISOString() : dateKey(expiry || new Date());
   return {
     workspaceId: String(domain.workspaceId),
     domainId: domain._id,
@@ -247,7 +253,7 @@ function sslNotification(domain, result = {}) {
     type,
     title,
     message: message.slice(0, 2000),
-    uniqueKey: `${domain.workspaceId}:${type}:${domain._id}:${dateKey(keyDate)}`,
+    uniqueKey: `${domain.workspaceId}:${type}:${domain._id}:${keyDate}`,
   };
 }
 
@@ -336,6 +342,7 @@ module.exports = {
   sendTestNotification,
   notifyDomainExpiry,
   notifySslStatus,
+  sslNotification,
   notifyMonitoringFailure,
   generateExpiryNotifications,
   generateSslNotifications,
