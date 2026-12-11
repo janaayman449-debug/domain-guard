@@ -4,16 +4,16 @@
 <form (ngSubmit)="submit()" novalidate class="dg-grid" style="gap:.75rem">
   <div class="dg-field">
     <label class="dg-label" for="email">Email</label>
-    <input id="email" class="dg-input" name="email" [(ngModel)]="email" type="email" autocomplete="username" required placeholder="you@company.com" />
-    @if (submitted() && !email) { <div class="dg-error">Email is required.</div> } @else { <div class="dg-error"></div> }
+    <input id="email" class="dg-input" name="email" [(ngModel)]="email" type="email" autocomplete="username" required placeholder="you@company.com" aria-describedby="login-email-error" [attr.aria-invalid]="submitted() && !email ? true : null" />
+    @if (submitted() && !email) { <div class="dg-error" id="login-email-error" role="alert">Email is required.</div> } @else { <div class="dg-error" id="login-email-error"></div> }
   </div>
   <div class="dg-field">
     <label class="dg-label" for="password">Password</label>
     <div style="position:relative">
-      <input id="password" class="dg-input" name="password" [(ngModel)]="password" [type]="showPw() ? 'text':'password'" autocomplete="current-password" required placeholder="Your password" style="padding-right:4.6rem" />
+      <input id="password" class="dg-input" name="password" [(ngModel)]="password" [type]="showPw() ? 'text':'password'" autocomplete="current-password" required placeholder="Your password" style="padding-right:4.6rem" aria-describedby="login-password-error" [attr.aria-invalid]="submitted() && !password ? true : null" />
       <button type="button" class="dg-btn sm ghost" style="position:absolute;right:.35rem;top:.35rem" (click)="showPw.set(!showPw())">{{ showPw() ? 'Hide' : 'Show' }}</button>
     </div>
-    @if (submitted() && !password) { <div class="dg-error">Password is required.</div> } @else { <div class="dg-error"></div> }
+    @if (submitted() && !password) { <div class="dg-error" id="login-password-error" role="alert">Password is required.</div> } @else { <div class="dg-error" id="login-password-error"></div> }
   </div>
   <label style="display:flex;align-items:center;gap:.5rem;color:var(--text-muted);font-size:.9rem"><input type="checkbox" [(ngModel)]="remember" name="remember" /> Keep this session on this device</label>
   <button class="dg-btn primary" type="submit" [disabled]="loading()">{{ loading() ? 'Authenticating…' : 'Sign In' }}</button>

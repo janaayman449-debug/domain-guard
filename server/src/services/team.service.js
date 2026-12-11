@@ -1,9 +1,62 @@
 const mongoose = require('mongoose');
 const User = require('../models/User');
+const Workspace = require('../models/Workspace');
 const AppError = require('../utils/AppError');
 const { pagination, paginationMeta } = require('../utils/pagination');
 const { escapeRegex } = require('../utils/escapeRegex');
 const { ROLES } = require('../utils/constants');
+
+function isActiveOwner(user) {
+  return user && user.role === ROLES.AGENCY_OWNER && user.status === 'Active';
+}
+
+async function assertActiveOwnerRemains(workspaceId, member, nextRole, nextStatus) {
+  if (!isActiveOwner(member)) return;
+  if (nextRole === ROLES.AGENCY_OWNER && nextStatus === 'Active') return;
+
+  const remainingOwners = await User.countDocuments({
+    workspaceId,
+    role: ROLES.AGENCY_OWNER,
+    status: 'Active',
+    _id: { $ne: member._id },
+  });
+  if (remainingOwners === 0) {
+    throw new AppError(
+      409,
+      'The workspace must retain at least one active Agency Owner',
+      { code: 'LAST_OWNER_PROTECTED' },
+    );
+  }
+}
+
+async function ensureWorkspaceOwnerMetadata(workspaceId) {
+  const workspace = await Workspace.findById(workspaceId);
+  if (!workspace) return;
+
+  const currentOwner = workspace.ownerUserId
+    ? await User.findOne({
+        _id: workspace.ownerUserId,
+        workspaceId,
+        role: ROLES.AGENCY_OWNER,
+        status: 'Active',
+      }).select('_id')
+    : null;
+  if (currentOwner) return;
+
+  const replacement = await User.findOne({
+    workspaceId,
+    role: ROLES.AGENCY_OWNER,
+    status: 'Active',
+  })
+    .sort({ createdAt: 1, _id: 1 })
+    .select('_id');
+
+  const nextOwnerId = replacement ? replacement._id : null;
+  if (String(workspace.ownerUserId || '') !== String(nextOwnerId || '')) {
+    workspace.ownerUserId = nextOwnerId;
+    await workspace.save();
+  }
+}
 
 async function listTeam(workspaceId, query = {}) {
   const { page, limit, skip } = pagination({ query }, { defaultLimit: 25, maxLimit: 100 });
@@ -46,6 +99,9 @@ async function addTeamMember(workspaceId, payload) {
     status: payload.status || 'Active',
     mustChangePassword: true,
   });
+  if (user.role === ROLES.AGENCY_OWNER && user.status === 'Active') {
+    await ensureWorkspaceOwnerMetadata(workspaceId);
+  }
   return user.toPublicJSON();
 }
 
@@ -61,6 +117,11 @@ async function updateTeamMember(workspaceId, memberId, payload, actor) {
   if (payload.role !== undefined && ![ROLES.AGENCY_OWNER, ROLES.STAFF].includes(payload.role)) {
     throw new AppError(422, 'role must be agency_owner or staff', { code: 'INVALID_ROLE' });
   }
+
+  const nextRole = payload.role !== undefined ? payload.role : member.role;
+  const nextStatus = payload.status !== undefined ? payload.status : member.status;
+  await assertActiveOwnerRemains(workspaceId, member, nextRole, nextStatus);
+
   if (payload.status === 'Inactive' && String(member._id) === String(actor._id)) {
     throw new AppError(409, 'You cannot deactivate your own account', { code: 'CANNOT_DEACTIVATE_SELF' });
   }
@@ -69,6 +130,7 @@ async function updateTeamMember(workspaceId, memberId, payload, actor) {
   if (payload.role !== undefined) member.role = payload.role;
   if (payload.status !== undefined) member.status = payload.status;
   await member.save();
+  await ensureWorkspaceOwnerMetadata(workspaceId);
   return member.toPublicJSON();
 }
 
@@ -78,11 +140,14 @@ async function deactivateTeamMember(workspaceId, memberId, actor) {
   }
   const member = await User.findOne({ _id: memberId, workspaceId });
   if (!member) throw new AppError(404, 'Team member not found', { code: 'MEMBER_NOT_FOUND' });
+  await assertActiveOwnerRemains(workspaceId, member, member.role, 'Inactive');
+
   if (String(member._id) === String(actor._id)) {
     throw new AppError(409, 'You cannot deactivate your own account', { code: 'CANNOT_DEACTIVATE_SELF' });
   }
   member.status = 'Inactive';
   await member.save();
+  await ensureWorkspaceOwnerMetadata(workspaceId);
   return member.toPublicJSON();
 }
 

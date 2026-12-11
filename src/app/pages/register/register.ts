@@ -6,8 +6,7 @@ import { AuthService } from '../../core/auth.service';
 @Component({
   standalone: true,
   imports: [FormsModule, RouterLink],
-  templateUrl: './register.html',
-  styleUrl: './register.css'
+  templateUrl: './register.html'
 })
 export class RegisterPageComponent {
   name = '';

@@ -6,6 +6,7 @@ import { TeamMember } from '../../core/models';
 import { formatDate } from '../../core/utils';
 import { StatusBadgeComponent } from '../../components/status-badge/status-badge';
 import { ToastService } from '../../core/toast.service';
+import { DialogA11yDirective } from '../../core/dialog-a11y.directive';
 
 interface TeamForm {
   name: string;
@@ -17,7 +18,7 @@ interface TeamForm {
 
 @Component({
   standalone: true,
-  imports: [FormsModule, StatusBadgeComponent],
+  imports: [FormsModule, StatusBadgeComponent, DialogA11yDirective],
   templateUrl: './team.html',
   styleUrl: './team.css'
 })

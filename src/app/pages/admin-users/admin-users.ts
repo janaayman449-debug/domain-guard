@@ -10,8 +10,7 @@ import { ToastService } from '../../core/toast.service';
 @Component({
   standalone: true,
   imports: [FormsModule, StatusBadgeComponent],
-  templateUrl: './admin-users.html',
-  styleUrl: './admin-users.css'
+  templateUrl: './admin-users.html'
 })
 export class AdminUsersPageComponent {
   q=signal(''); role=signal('all'); status=signal('all');

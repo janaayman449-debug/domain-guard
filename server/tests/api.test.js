@@ -943,3 +943,146 @@ describe('security regressions', () => {
     assert.equal(await RenewalRecord.countDocuments({ workspaceId: workspace2.id, domainId }), 0);
   });
 });
+
+describe('team owner safety', () => {
+  let owner3Token;
+  let owner3Id;
+  let workspace3;
+  let secondOwnerToken;
+  let secondOwnerId;
+  let staffToken;
+  let staffId;
+
+  before(async () => {
+    const registered = await request(app).post('/api/auth/register').send({
+      name: 'Owner Three',
+      email: 'owner3@test.local',
+      password: 'OwnerPass123!',
+      workspaceName: 'Workspace Three',
+    });
+    assert.equal(registered.status, 201, JSON.stringify(registered.body));
+    owner3Token = registered.body.data.token;
+    owner3Id = registered.body.data.user.id;
+    workspace3 = registered.body.data.workspace;
+  });
+
+  it('prevents the last active owner from demoting themselves', async () => {
+    const response = await request(app)
+      .put(`/api/team/${owner3Id}`)
+      .set('Authorization', `Bearer ${owner3Token}`)
+      .send({ role: 'staff' });
+
+    assert.equal(response.status, 409, JSON.stringify(response.body));
+    assert.equal(response.body.error.code, 'LAST_OWNER_PROTECTED');
+
+    const User = require('../src/models/User');
+    const Workspace = require('../src/models/Workspace');
+    const owner = await User.findById(owner3Id);
+    const workspace = await Workspace.findById(workspace3.id);
+    assert.equal(owner.role, 'agency_owner');
+    assert.equal(owner.status, 'Active');
+    assert.equal(String(workspace.ownerUserId), owner3Id);
+  });
+
+  it('prevents the last active owner from deactivating themselves', async () => {
+    const response = await request(app)
+      .delete(`/api/team/${owner3Id}`)
+      .set('Authorization', `Bearer ${owner3Token}`);
+
+    assert.equal(response.status, 409, JSON.stringify(response.body));
+    assert.equal(response.body.error.code, 'LAST_OWNER_PROTECTED');
+
+    const User = require('../src/models/User');
+    const owner = await User.findById(owner3Id);
+    assert.equal(owner.role, 'agency_owner');
+    assert.equal(owner.status, 'Active');
+  });
+
+  it('allows demotion when another active owner exists and keeps owner metadata consistent', async () => {
+    const created = await request(app)
+      .post('/api/team')
+      .set('Authorization', `Bearer ${owner3Token}`)
+      .send({
+        name: 'Owner Three Backup',
+        email: 'owner3-backup@test.local',
+        password: 'OwnerPass123!',
+        role: 'agency_owner',
+      });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    secondOwnerId = created.body.data.member.id;
+
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'owner3-backup@test.local', password: 'OwnerPass123!' });
+    assert.equal(login.status, 200, JSON.stringify(login.body));
+    secondOwnerToken = login.body.data.token;
+
+    const demoted = await request(app)
+      .put(`/api/team/${owner3Id}`)
+      .set('Authorization', `Bearer ${owner3Token}`)
+      .send({ role: 'staff' });
+    assert.equal(demoted.status, 200, JSON.stringify(demoted.body));
+    assert.equal(demoted.body.data.member.role, 'staff');
+
+    const User = require('../src/models/User');
+    const Workspace = require('../src/models/Workspace');
+    const owner = await User.findById(owner3Id);
+    const workspace = await Workspace.findById(workspace3.id);
+    assert.equal(owner.role, 'staff');
+    assert.equal(String(workspace.ownerUserId), secondOwnerId);
+    assert.equal(await User.countDocuments({ workspaceId: workspace3.id, role: 'agency_owner', status: 'Active' }), 1);
+  });
+
+  it('blocks staff from bypassing owner protection through the team API', async () => {
+    const created = await request(app)
+      .post('/api/team')
+      .set('Authorization', `Bearer ${secondOwnerToken}`)
+      .send({
+        name: 'Staff Three',
+        email: 'staff3@test.local',
+        password: 'StaffPass123!',
+        role: 'staff',
+      });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    staffId = created.body.data.member.id;
+
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'staff3@test.local', password: 'StaffPass123!' });
+    assert.equal(login.status, 200, JSON.stringify(login.body));
+    staffToken = login.body.data.token;
+
+    const demote = await request(app)
+      .put(`/api/team/${secondOwnerId}`)
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ role: 'staff' });
+    assert.equal(demote.status, 403, JSON.stringify(demote.body));
+
+    const deactivate = await request(app)
+      .delete(`/api/team/${secondOwnerId}`)
+      .set('Authorization', `Bearer ${staffToken}`);
+    assert.equal(deactivate.status, 403, JSON.stringify(deactivate.body));
+
+    const User = require('../src/models/User');
+    const owner = await User.findById(secondOwnerId);
+    assert.equal(owner.role, 'agency_owner');
+    assert.equal(owner.status, 'Active');
+  });
+
+  it('preserves super admin team management while protecting the last owner', async () => {
+    const updated = await request(app)
+      .put(`/api/team/${staffId}`)
+      .set('Authorization', `Bearer ${superToken}`)
+      .set('X-Workspace-Id', workspace3.id)
+      .send({ name: 'Staff Three Updated' });
+    assert.equal(updated.status, 200, JSON.stringify(updated.body));
+    assert.equal(updated.body.data.member.name, 'Staff Three Updated');
+
+    const blocked = await request(app)
+      .delete(`/api/team/${secondOwnerId}`)
+      .set('Authorization', `Bearer ${superToken}`)
+      .set('X-Workspace-Id', workspace3.id);
+    assert.equal(blocked.status, 409, JSON.stringify(blocked.body));
+    assert.equal(blocked.body.error.code, 'LAST_OWNER_PROTECTED');
+  });
+});

@@ -2,7 +2,7 @@
 <dg-command-palette />
 <div class="toast-container" aria-live="polite">
   @for (t of toast.toasts(); track t.id) {
-    <div class="dg-toast" [class.success]="t.type==='success'" [class.error]="t.type==='error'" role="status">
+    <div class="dg-toast" [class.success]="t.type==='success'" [class.error]="t.type==='error'" [attr.role]="t.type==='error' ? 'alert' : 'status'">
       <div style="flex:1;min-width:0">
         <div class="t-title">{{ t.title }}</div>
         <div class="t-msg">{{ t.message }}</div>

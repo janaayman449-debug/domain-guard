@@ -1,5 +1,6 @@
+<a class="dg-skip-link" href="#dg-main">Skip to main content</a>
 <div class="public-shell">
-  <header class="topnav">
+  <header class="topnav" (keydown.escape)="menuOpen.set(false)">
     <div class="topnav-inner">
       <a class="brand" routerLink="/" aria-label="DomainGuard home">
         <span class="brand-mark" aria-hidden="true">
@@ -49,5 +50,5 @@
       </nav>
     }
   </header>
-  <main class="public-main"><router-outlet /></main>
+  <main class="public-main" id="dg-main" tabindex="-1"><router-outlet /></main>
 </div>

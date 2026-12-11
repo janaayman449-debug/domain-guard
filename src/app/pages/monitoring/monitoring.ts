@@ -5,12 +5,13 @@ import { AuthService } from '../../core/auth.service';
 import { DataService } from '../../core/data.service';
 import { formatDate, formatDateTime, matches } from '../../core/utils';
 import { StatusBadgeComponent } from '../../components/status-badge/status-badge';
+import { DialogA11yDirective } from '../../core/dialog-a11y.directive';
 import { ToastService } from '../../core/toast.service';
 import { Domain } from '../../core/models';
 
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink, StatusBadgeComponent],
+  imports: [FormsModule, RouterLink, StatusBadgeComponent, DialogA11yDirective],
   templateUrl: './monitoring.html',
   styleUrl: './monitoring.css'
 })

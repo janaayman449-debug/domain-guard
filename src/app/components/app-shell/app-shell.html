@@ -1,3 +1,4 @@
+<a class="dg-skip-link" href="#dg-main">Skip to main content</a>
 <div class="shell" [class.nav-open]="navOpen()" [class.collapsed]="collapsed()">
   <aside class="sidebar" aria-label="Agency navigation">
     <div class="side-head">
@@ -61,7 +62,7 @@
 
   <div class="main">
     <header class="topbar">
-      <button class="dg-btn sm ghost mobile-only menu-btn" (click)="navOpen.set(true)" aria-label="Open navigation">☰</button>
+      <button #menuBtn class="dg-btn sm ghost mobile-only menu-btn" (click)="navOpen.set(true)" aria-label="Open navigation">☰</button>
       <div class="topbar-title">
         <div class="sys-online" [class.offline]="data.error()">{{ data.error() ? 'API Connection Issue' : 'Workspace API Connected' }}</div>
         <div class="workspace display">Agency Command Center</div>
@@ -74,7 +75,7 @@
       </div>
       @if (data.loading()) { <div class="dg-load-line" role="progressbar" aria-label="Loading workspace data"></div> }
     </header>
-    <div class="content scanline-sweep" [attr.aria-busy]="data.loading()">
+    <div class="content scanline-sweep" id="dg-main" tabindex="-1" [attr.aria-busy]="data.loading()">
       @if (data.error()) {
         <div class="api-alert">
           <span>{{ data.error() }}</span>

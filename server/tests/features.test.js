@@ -3,7 +3,16 @@ const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 
-const { deriveSslStatus, buildMessage, checkCertificate, isBlockedAddress } = require('../src/services/ssl.service');
+const {
+  deriveSslStatus,
+  buildMessage,
+  checkCertificate,
+  isBlockedAddress,
+  validateResolvedAddresses,
+} = require('../src/services/ssl.service');
+const { applySslResult } = require('../src/services/ssl-monitoring.service');
+const { sslNotification } = require('../src/services/notification.service');
+const { assertSeedAllowed } = require('../src/scripts/seed');
 const { normalizeWhatsAppNumber, isConfigured, sendWhatsAppAlert } = require('../src/services/whatsapp.service');
 const { sendAlertEmail, isConfigured: isEmailConfigured } = require('../src/services/email.service');
 const { parseCsv } = require('../src/services/import.service');
@@ -60,6 +69,9 @@ describe('TLS certificate status', () => {
       '169.254.169.254',
       '100.64.0.1',
       '0.0.0.0',
+      '192.88.99.1',
+      '198.51.100.1',
+      '203.0.113.1',
       '224.0.0.1',
       '::1',
       'fe80::1',
@@ -72,6 +84,92 @@ describe('TLS certificate status', () => {
     for (const address of ['8.8.8.8', '1.1.1.1', '2606:4700:4700::1111']) {
       assert.equal(isBlockedAddress(address), false, `${address} must be allowed`);
     }
+  });
+
+  it('blocks expanded, mapped, NAT64 and 6to4 IPv6 representations', () => {
+    for (const address of [
+      '0:0:0:0:0:0:0:1',
+      '0:0:0:0:0:ffff:127.0.0.1',
+      '0:0:0:0:0:ffff:7f00:1',
+      '::ffff:10.0.0.1',
+      '64:ff9b::7f00:1',
+      '64:ff9b:1::a00:1',
+      '2002:7f00:1::',
+      '2002:0a00:0001::',
+      'fe90::1',
+      'fec0::1',
+      'fd12:3456::1',
+      '2001:db8::1',
+      '2001::1',
+      '2001:1::1',
+      '2001:30::1',
+      '3fff::1',
+    ]) {
+      assert.equal(isBlockedAddress(address), true, `${address} must be blocked`);
+    }
+
+    for (const address of [
+      '8.8.4.4',
+      '2606:4700:4700::1001',
+      '2001:4860:4860::8888',
+      '::ffff:8.8.8.8',
+      '2002:0808:0808::',
+    ]) {
+      assert.equal(isBlockedAddress(address), false, `${address} must be allowed`);
+    }
+  });
+
+  it('blocks IPv4-translated IPv6 addresses in dotted, compressed and expanded forms', () => {
+    for (const address of [
+      '::ffff:0:127.0.0.1',
+      '::ffff:0:7f00:1',
+      '::ffff:0:192.168.1.1',
+      '::ffff:0:c0a8:101',
+      '0000:0000:0000:0000:ffff:0000:7f00:0001',
+      '0000:0000:0000:0000:ffff:0000:c0a8:0101',
+    ]) {
+      assert.equal(isBlockedAddress(address), true, `${address} must be blocked`);
+    }
+  });
+
+  it('rejects a mixed DNS response instead of falling back to a public address', () => {
+    assert.throws(
+      () =>
+        validateResolvedAddresses([
+          { address: '8.8.8.8', family: 4 },
+          { address: '10.0.0.7', family: 4 },
+        ]),
+      (error) => error.code === 'SSL_BLOCKED_ADDRESS',
+    );
+    assert.throws(
+      () =>
+        validateResolvedAddresses([
+          { address: '2606:4700:4700::1111', family: 6 },
+          { address: '::ffff:192.168.1.1', family: 6 },
+        ]),
+      (error) => error.code === 'SSL_BLOCKED_ADDRESS',
+    );
+    assert.throws(
+      () =>
+        validateResolvedAddresses([
+          { address: '2606:4700:4700::1111', family: 6 },
+          { address: '::ffff:0:127.0.0.1', family: 6 },
+        ]),
+      (error) => error.code === 'SSL_BLOCKED_ADDRESS',
+    );
+    assert.deepEqual(
+      validateResolvedAddresses([
+        { address: '8.8.8.8', family: 4 },
+        { address: '2606:4700:4700::1111', family: 6 },
+      ]).map((entry) => entry.address),
+      ['8.8.8.8', '2606:4700:4700::1111'],
+    );
+  });
+
+  it('refuses a literal private IP before opening a TLS connection', async () => {
+    const result = await checkCertificate('127.0.0.1');
+    assert.equal(result.status, 'Unreachable');
+    assert.equal(result.errorCode, 'SSL_BLOCKED_ADDRESS');
   });
 
   it('reads real certificate dates from a handshake without treating a valid cert as safety', async () => {
@@ -117,6 +215,152 @@ describe('TLS certificate status', () => {
       timeoutMs: 2000,
     });
     assert.equal(untrusted.status, 'Invalid');
+  });
+});
+
+describe('TLS expiry and unreachable notification state', () => {
+  function certificateResult(status, overrides = {}) {
+    return {
+      status,
+      outcome: status.toLowerCase().replace(/\s+/g, '_'),
+      validFrom: new Date('2026-01-01T00:00:00.000Z'),
+      validTo: new Date('2027-01-01T00:00:00.000Z'),
+      daysRemaining: 30,
+      issuer: 'Example CA',
+      subject: 'example.com',
+      fingerprintSha256: 'AA:BB:CC',
+      protocol: 'TLSv1.3',
+      authorized: true,
+      authorizationError: '',
+      errorCode: '',
+      message: 'TLS certificate is valid and trusted.',
+      ...overrides,
+    };
+  }
+
+  function unreachableResult(message = 'TLS connection timed out.') {
+    return certificateResult('Unreachable', {
+      outcome: 'unreachable',
+      validFrom: null,
+      validTo: null,
+      daysRemaining: null,
+      issuer: '',
+      subject: '',
+      fingerprintSha256: '',
+      protocol: '',
+      authorized: false,
+      errorCode: 'SSL_TIMEOUT',
+      message,
+    });
+  }
+
+  function domainFixture() {
+    return {
+      _id: 'domain-fixture',
+      workspaceId: 'workspace-fixture',
+      name: 'example.com',
+      sslStatus: 'Valid',
+      sslExpirationDate: new Date('2027-01-01T00:00:00.000Z'),
+      sslUnreachableSince: null,
+    };
+  }
+
+  it('clears a stale expiry after a valid certificate becomes unreachable', () => {
+    const domain = domainFixture();
+    const checkedAt = new Date('2026-12-01T00:00:00.000Z');
+    applySslResult(domain, unreachableResult(), checkedAt);
+
+    assert.equal(domain.sslStatus, 'Unreachable');
+    assert.equal(domain.sslExpirationDate, null);
+    assert.equal(domain.sslUnreachableSince.toISOString(), checkedAt.toISOString());
+    assert.equal(domain.sslIssuer, '');
+
+    const notification = sslNotification(domain, unreachableResult());
+    assert.equal(notification.type, 'ssl_unreachable');
+    assert.ok(notification.message.includes('could not complete a TLS handshake'));
+    assert.ok(!notification.message.includes('2027-01-01'));
+  });
+
+  it('keeps one unreachable incident key across repeated checks and recovery starts fresh', () => {
+    const domain = domainFixture();
+    const firstCheck = new Date('2026-12-01T00:00:00.000Z');
+    const secondCheck = new Date('2026-12-01T12:00:00.000Z');
+    const recoveryCheck = new Date('2026-12-02T00:00:00.000Z');
+
+    applySslResult(domain, unreachableResult(), firstCheck);
+    const first = sslNotification(domain, unreachableResult());
+    applySslResult(domain, unreachableResult('TLS connection timed out again.'), secondCheck);
+    const second = sslNotification(domain, unreachableResult('TLS connection timed out again.'));
+
+    assert.equal(domain.sslUnreachableSince.toISOString(), firstCheck.toISOString());
+    assert.equal(first.uniqueKey, second.uniqueKey);
+
+    const legacyDomain = domainFixture();
+    legacyDomain.sslStatus = 'Unreachable';
+    legacyDomain.sslExpirationDate = null;
+    assert.equal(
+      sslNotification(legacyDomain).uniqueKey,
+      sslNotification(legacyDomain).uniqueKey,
+      'a legacy unreachable domain without an incident marker must not create a new key on every call',
+    );
+
+    const recovery = certificateResult('Expiring Soon', {
+      validTo: new Date(Date.now() + 10 * DAY),
+      daysRemaining: 10,
+      message: 'TLS certificate expires in 10 day(s).',
+    });
+    applySslResult(domain, recovery, recoveryCheck);
+
+    assert.equal(domain.sslStatus, 'Expiring Soon');
+    assert.equal(domain.sslExpirationDate.toISOString(), recovery.validTo.toISOString());
+    assert.equal(domain.sslUnreachableSince, null);
+    assert.equal(sslNotification(domain, recovery).type, 'ssl_30d');
+
+    const laterOutage = new Date('2026-12-03T00:00:00.000Z');
+    applySslResult(domain, unreachableResult(), laterOutage);
+    const newIncident = sslNotification(domain, unreachableResult());
+    assert.notEqual(first.uniqueKey, newIncident.uniqueKey);
+    assert.equal(domain.sslUnreachableSince.toISOString(), laterOutage.toISOString());
+  });
+
+  it('preserves expired and 7-day/30-day certificate notification thresholds', () => {
+    const expiredDomain = domainFixture();
+    expiredDomain.sslStatus = 'Expired';
+    expiredDomain.sslExpirationDate = new Date(Date.now() - 2 * DAY);
+    const expired = sslNotification(expiredDomain, {
+      status: 'Expired',
+      validTo: expiredDomain.sslExpirationDate,
+      message: 'Certificate expired.',
+    });
+    assert.equal(expired.type, 'ssl_expired');
+
+    const sevenDayDomain = domainFixture();
+    sevenDayDomain.sslStatus = 'Expiring Soon';
+    sevenDayDomain.sslExpirationDate = new Date(Date.now() + 5 * DAY);
+    assert.equal(sslNotification(sevenDayDomain).type, 'ssl_7d');
+
+    const thirtyDayDomain = domainFixture();
+    thirtyDayDomain.sslStatus = 'Expiring Soon';
+    thirtyDayDomain.sslExpirationDate = new Date(Date.now() + 20 * DAY);
+    assert.equal(sslNotification(thirtyDayDomain).type, 'ssl_30d');
+  });
+});
+
+describe('seed script production guard', () => {
+  it('refuses ordinary seed and reset execution in production', () => {
+    assert.throws(
+      () => assertSeedAllowed({ nodeEnv: 'production' }),
+      /Refusing to run the seed script in production/,
+    );
+    assert.throws(
+      () => assertSeedAllowed({ nodeEnv: 'production', reset: true }),
+      /Refusing to run the reset script in production/,
+    );
+  });
+
+  it('keeps local development seeding available', () => {
+    assert.doesNotThrow(() => assertSeedAllowed({ nodeEnv: 'development' }));
+    assert.doesNotThrow(() => assertSeedAllowed({ nodeEnv: 'test' }));
   });
 });
 

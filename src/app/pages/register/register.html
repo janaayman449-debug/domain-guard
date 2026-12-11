@@ -4,18 +4,18 @@
 <form (ngSubmit)="submit()" class="dg-grid" style="gap:.75rem">
   <div class="dg-field">
     <label class="dg-label" for="reg-name">Full name</label>
-    <input id="reg-name" class="dg-input" name="name" [(ngModel)]="name" required autocomplete="name" />
-    @if (submitted() && name.trim().length < 2) { <div class="dg-error">Use at least 2 characters.</div> } @else { <div class="dg-error"></div> }
+    <input id="reg-name" class="dg-input" name="name" [(ngModel)]="name" required autocomplete="name" aria-describedby="reg-name-error" [attr.aria-invalid]="submitted() && name.trim().length < 2 ? true : null" />
+    @if (submitted() && name.trim().length < 2) { <div class="dg-error" id="reg-name-error" role="alert">Use at least 2 characters.</div> } @else { <div class="dg-error" id="reg-name-error"></div> }
   </div>
   <div class="dg-field">
     <label class="dg-label" for="reg-workspace">Workspace / agency name</label>
-    <input id="reg-workspace" class="dg-input" name="workspaceName" [(ngModel)]="workspaceName" required />
-    @if (submitted() && workspaceName.trim().length < 2) { <div class="dg-error">Workspace name is required.</div> } @else { <div class="dg-error"></div> }
+    <input id="reg-workspace" class="dg-input" name="workspaceName" [(ngModel)]="workspaceName" required aria-describedby="reg-workspace-error" [attr.aria-invalid]="submitted() && workspaceName.trim().length < 2 ? true : null" />
+    @if (submitted() && workspaceName.trim().length < 2) { <div class="dg-error" id="reg-workspace-error" role="alert">Workspace name is required.</div> } @else { <div class="dg-error" id="reg-workspace-error"></div> }
   </div>
   <div class="dg-field">
     <label class="dg-label" for="reg-email">Email</label>
-    <input id="reg-email" class="dg-input" name="email" [(ngModel)]="email" type="email" required autocomplete="email" />
-    @if (submitted() && !validEmail()) { <div class="dg-error">Enter a valid email address.</div> } @else { <div class="dg-error"></div> }
+    <input id="reg-email" class="dg-input" name="email" [(ngModel)]="email" type="email" required autocomplete="email" aria-describedby="reg-email-error" [attr.aria-invalid]="submitted() && !validEmail() ? true : null" />
+    @if (submitted() && !validEmail()) { <div class="dg-error" id="reg-email-error" role="alert">Enter a valid email address.</div> } @else { <div class="dg-error" id="reg-email-error"></div> }
   </div>
   <div class="dg-field">
     <label class="dg-label" for="reg-company-email">Workspace contact email (optional)</label>
@@ -24,10 +24,10 @@
   <div class="dg-field">
     <label class="dg-label" for="reg-password">Password</label>
     <div style="position:relative">
-      <input id="reg-password" class="dg-input" [type]="showPw()?'text':'password'" name="password" [(ngModel)]="password" required style="padding-right:4.6rem" autocomplete="new-password" />
+      <input id="reg-password" class="dg-input" [type]="showPw()?'text':'password'" name="password" [(ngModel)]="password" required style="padding-right:4.6rem" autocomplete="new-password" aria-describedby="reg-password-error" [attr.aria-invalid]="submitted() && !validPassword() ? true : null" />
       <button type="button" class="dg-btn sm ghost" style="position:absolute;right:.35rem;top:.35rem" (click)="showPw.set(!showPw())">{{showPw()?'Hide':'Show'}}</button>
     </div>
-    @if (submitted() && !validPassword()) { <div class="dg-error">Use 8+ characters with at least one letter and one number.</div> } @else { <div class="dg-error"></div> }
+    @if (submitted() && !validPassword()) { <div class="dg-error" id="reg-password-error" role="alert">Use 8+ characters with at least one letter and one number.</div> } @else { <div class="dg-error" id="reg-password-error"></div> }
   </div>
   <button type="submit" class="dg-btn primary" [disabled]="loading()">{{ loading() ? 'Creating workspace…' : 'Create Workspace' }}</button>
 </form>

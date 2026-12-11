@@ -3,13 +3,17 @@ import { Router } from '@angular/router';
 import type { ApiAuthResponse, ApiMeResponse, ApiWorkspace } from './api.types';
 import { mapUser, mapWorkspace } from './api.mappers';
 import { ApiError, ApiService } from './api.service';
+import { CsrfService } from './csrf.service';
 import { DataService } from './data.service';
 import type { Role, User } from './models';
+import { TokenService } from './token.service';
 import { ToastService } from './toast.service';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly api = inject(ApiService);
+  private readonly tokens = inject(TokenService);
+  private readonly csrf = inject(CsrfService);
   private readonly data = inject(DataService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
@@ -23,7 +27,9 @@ export class AuthService {
   readonly workspaceId = computed(() => this._user()?.workspaceId || null);
 
   async restoreSession(): Promise<void> {
-    if (!this.api.hasToken()) {
+    const hasSessionHint =
+      this.api.hasToken() || this.csrf.hasHint() || Boolean(this.api.getStoredUser());
+    if (!hasSessionHint) {
       this.clearLocalSession();
       return;
     }
@@ -46,7 +52,7 @@ export class AuthService {
         email: String(email).trim(),
         password,
       });
-      this.api.setToken(response.data.token, remember);
+      this.captureSessionTokens(response.data);
       this.applySession(response.data.user, response.data.workspace, remember);
       this.toast.success('Welcome back', `Signed in as ${response.data.user.name}.`);
       await this.data.ensureLoaded(response.data.user.role, true);
@@ -67,7 +73,7 @@ export class AuthService {
   }): Promise<boolean> {
     try {
       const response = await this.api.post<ApiAuthResponse>('/auth/register', payload);
-      this.api.setToken(response.data.token);
+      this.captureSessionTokens(response.data);
       this.applySession(response.data.user, response.data.workspace);
       this.toast.success('Workspace created', `Welcome to DomainGuard, ${response.data.user.name}.`);
       await this.data.ensureLoaded(response.data.user.role, true);
@@ -103,13 +109,21 @@ export class AuthService {
   }
 
   logout(): void {
-    this.api.clearToken();
+    // Initiate the server-side revocation before clearing local state so the
+    // request still carries the CSRF header and cookies; local state is
+    // cleared immediately afterwards regardless of the outcome.
+    const revocation = this.api
+      .post<{ message: string }>('/auth/logout')
+      .catch(() => undefined);
+    this.tokens.clear();
+    this.csrf.clear();
     this.api.setStoredUser(null);
     this._user.set(null);
     this._workspace.set(null);
     this.data.clear();
     this.toast.info('Signed out', 'You have been logged out of DomainGuard.');
     void this.router.navigateByUrl('/');
+    void revocation;
   }
 
   homeFor(role: Role): string {
@@ -136,8 +150,14 @@ export class AuthService {
     this.api.setStoredUser(user, persist);
   }
 
+  private captureSessionTokens(data: ApiAuthResponse): void {
+    this.tokens.set(data.accessToken || data.token);
+    if (data.csrfToken) this.csrf.set(data.csrfToken);
+  }
+
   private clearLocalSession(): void {
-    this.api.clearToken();
+    this.tokens.clear();
+    this.csrf.clear();
     this.api.setStoredUser(null);
     this._user.set(null);
     this._workspace.set(null);

@@ -43,8 +43,8 @@
   </div>
 </div>
 @if (editing()) {
-  <div class="dg-modal-backdrop" (click)="editing.set(null)"><div class="dg-modal md" (click)="$event.stopPropagation()">
-    <div class="dg-modal-header"><h2>Update Renewal — <span class="mono">{{ editing()!.name }}</span></h2><button class="dg-btn sm ghost" (click)="editing.set(null)">×</button></div>
+  <div class="dg-modal-backdrop" (click)="editing.set(null)"><div class="dg-modal md" (click)="$event.stopPropagation()" dgDialog role="dialog" aria-modal="true" aria-labelledby="renewal-edit-title" (dg-escape)="editing.set(null)">
+    <div class="dg-modal-header"><h2 id="renewal-edit-title">Update Renewal — <span class="mono">{{ editing()!.name }}</span></h2><button class="dg-btn sm ghost" aria-label="Close dialog" (click)="editing.set(null)">×</button></div>
     <form (ngSubmit)="saveUpdate()"><div class="dg-modal-body dg-grid" style="gap:.75rem">
       <div class="muted small mono">CURRENT: {{ editing()!.renewalStatus }} → NEXT: {{ editStatus }}</div>
       <div class="dg-field"><label class="dg-label">Next Workflow Status</label><select class="dg-select" name="status" [(ngModel)]="editStatus">@for(s of nextStatuses();track s){<option [value]="s">{{s}}</option>}</select></div>
@@ -56,8 +56,8 @@
   </div></div>
 }
 @if (historyDomain()) {
-  <div class="dg-modal-backdrop" (click)="historyDomain.set(null)"><div class="dg-modal" (click)="$event.stopPropagation()">
-    <div class="dg-modal-header"><h2>Renewal History — <span class="mono">{{ historyDomain()!.name }}</span></h2><button class="dg-btn sm ghost" (click)="historyDomain.set(null)">×</button></div>
+  <div class="dg-modal-backdrop" (click)="historyDomain.set(null)"><div class="dg-modal" (click)="$event.stopPropagation()" dgDialog role="dialog" aria-modal="true" aria-labelledby="renewal-history-title" (dg-escape)="historyDomain.set(null)">
+    <div class="dg-modal-header"><h2 id="renewal-history-title">Renewal History — <span class="mono">{{ historyDomain()!.name }}</span></h2><button class="dg-btn sm ghost" aria-label="Close dialog" (click)="historyDomain.set(null)">×</button></div>
     <div class="dg-modal-body" style="display:flex;flex-direction:column;gap:.6rem">
       @if (historyLoading()) { <div class="dg-empty">Loading renewal history…</div> }
       @for (e of data.renewalEventsForDomain(historyDomain()!.id); track e.id) {

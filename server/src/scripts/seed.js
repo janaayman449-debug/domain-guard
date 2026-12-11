@@ -1,4 +1,30 @@
 const mongoose = require('mongoose');
+
+const daysFromNow = (days) => new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+const reset = process.argv.includes('--reset');
+
+/**
+ * Seed scripts create demo users and can wipe application data. They must never
+ * run against production, even when invoked directly or through npm.
+ */
+function assertSeedAllowed({ nodeEnv = process.env.NODE_ENV || 'development', reset: resetRequested = reset } = {}) {
+  if (nodeEnv === 'production') {
+    const action = resetRequested ? 'reset' : 'seed';
+    throw new Error(
+      `Refusing to run the ${action} script in production. Use the application APIs or an explicitly approved migration instead.`,
+    );
+  }
+}
+
+if (require.main === module) {
+  try {
+    assertSeedAllowed();
+  } catch (error) {
+    console.error('[seed] refused:', error.message);
+    process.exit(1);
+  }
+}
+
 const config = require('../config/env');
 const { connectDB } = require('../config/db');
 const User = require('../models/User');
@@ -10,9 +36,6 @@ const Notification = require('../models/Notification');
 const RenewalRecord = require('../models/RenewalRecord');
 const { ROLES } = require('../utils/constants');
 const { applyDerivedState } = require('../services/domain.service');
-
-const daysFromNow = (days) => new Date(Date.now() + days * 24 * 60 * 60 * 1000);
-const reset = process.argv.includes('--reset');
 
 async function seedSuperAdmin() {
   if (!config.seed.superAdminEmail || !config.seed.superAdminPassword) {
@@ -34,19 +57,22 @@ async function seedSuperAdmin() {
       workspaceId: null,
       status: 'Active',
     });
-    console.log(`[seed] created super admin: ${superAdmin.email}`);
+    console.log('[seed] created super admin');
   } else {
     superAdmin.name = config.seed.superAdminName;
     superAdmin.role = ROLES.SUPER_ADMIN;
     superAdmin.status = 'Active';
     superAdmin.password = config.seed.superAdminPassword;
     await superAdmin.save();
-    console.log(`[seed] super admin already existed; credentials refreshed: ${superAdmin.email}`);
+    console.log('[seed] super admin already existed; credentials refreshed');
   }
   return superAdmin;
 }
 
 async function wipeApplicationData(superAdminId) {
+  // Defence in depth: a reset must not wipe data even if a future entry point
+  // calls this helper without going through the normal seed command.
+  assertSeedAllowed();
   await Promise.all([
     MonitoringCheck.deleteMany({}),
     Notification.deleteMany({}),
@@ -84,7 +110,7 @@ async function createDemoWorkspace({ name, ownerName, ownerEmail, plan, clients,
   owner.createdBy = owner._id;
   await owner.save();
 
-  const staff = await User.create({
+  await User.create({
     name: `${name.split(' ')[0]} Operator`,
     email: `staff@${ownerEmail.split('@')[1]}`,
     password: config.seed.demoPassword,
@@ -138,11 +164,14 @@ async function createDemoWorkspace({ name, ownerName, ownerEmail, plan, clients,
     actorName: owner.name,
   });
 
-  console.log(`[seed] created workspace: ${name} (owner: ${owner.email}, staff: ${staff.email})`);
+  console.log(`[seed] created workspace: ${name}`);
   return true;
 }
 
 async function run() {
+  // Re-check after dotenv has loaded server/.env. This catches a production
+  // NODE_ENV in the file even when it was not exported in the shell.
+  assertSeedAllowed({ nodeEnv: config.nodeEnv });
   await connectDB();
   const superAdmin = await seedSuperAdmin();
 
@@ -183,17 +212,19 @@ async function run() {
   }
 
   console.log('\n[seed] complete');
-  console.log(`Super admin: ${config.seed.superAdminEmail}`);
   if (config.seed.demoData) {
-    console.log(`Demo password for owner/staff accounts: ${config.seed.demoPassword}`);
-    console.log('Owner: owner@northstar.demo | Staff: staff@northstar.demo');
+    console.log('Demo workspace data was created.');
   }
   console.log('Run a live check with: POST /api/domains/:id/check');
   await mongoose.disconnect();
 }
 
-run().catch(async (error) => {
-  console.error('[seed] failed:', error.message);
-  await mongoose.disconnect().catch(() => undefined);
-  process.exit(1);
-});
+if (require.main === module) {
+  run().catch(async (error) => {
+    console.error('[seed] failed:', error.message);
+    await mongoose.disconnect().catch(() => undefined);
+    process.exit(1);
+  });
+}
+
+module.exports = { assertSeedAllowed };

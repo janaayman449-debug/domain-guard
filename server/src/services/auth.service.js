@@ -1,10 +1,85 @@
+const crypto = require('node:crypto');
+const mongoose = require('mongoose');
 const User = require('../models/User');
 const Workspace = require('../models/Workspace');
+const RefreshToken = require('../models/RefreshToken');
 const AppError = require('../utils/AppError');
-const { signAccessToken } = require('../utils/token');
+const { signAccessToken, sha256Hex, newOpaqueToken } = require('../utils/token');
 const { ROLES } = require('../utils/constants');
+const config = require('../config/env');
 
-async function register({ name, email, password, workspaceName, companyEmail }) {
+function refreshTtlMs() {
+  return (config.auth?.refreshTokenTtlDays || 7) * 24 * 60 * 60 * 1000;
+}
+
+function timingSafeEqualString(a, b) {
+  const bufA = Buffer.from(String(a));
+  const bufB = Buffer.from(String(b));
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function verifyCsrf(doc, csrfCookie, csrfHeader) {
+  if (!csrfCookie || !csrfHeader) {
+    throw new AppError(403, 'CSRF token is missing', { code: 'CSRF_INVALID' });
+  }
+  if (!timingSafeEqualString(csrfHeader, csrfCookie)) {
+    throw new AppError(403, 'CSRF token does not match the session cookie', {
+      code: 'CSRF_INVALID',
+    });
+  }
+  if (!timingSafeEqualString(sha256Hex(csrfHeader), doc.csrfTokenHash)) {
+    throw new AppError(403, 'CSRF token does not match this session', {
+      code: 'CSRF_INVALID',
+    });
+  }
+}
+
+async function pruneUserSessions(userId, currentFamilyId) {
+  const max = config.auth?.maxSessionsPerUser || 5;
+  const families = await RefreshToken.aggregate([
+    {
+      $match: {
+        userId: new mongoose.Types.ObjectId(userId),
+        revokedAt: null,
+        expiresAt: { $gt: new Date() },
+      },
+    },
+    { $group: { _id: '$familyId', firstSeen: { $min: '$createdAt' } } },
+    { $sort: { firstSeen: 1 } },
+  ]);
+  const excessCount = families.length - max;
+  if (excessCount <= 0) return;
+  const victims = families
+    .map((entry) => entry._id)
+    .filter((familyId) => familyId !== currentFamilyId)
+    .slice(0, excessCount);
+  for (const familyId of victims) {
+    // eslint-disable-next-line no-await-in-loop
+    await RefreshToken.revokeFamily(familyId);
+  }
+}
+
+async function issueSession(user, meta = {}) {
+  const created = await RefreshToken.createSession({
+    userId: user._id,
+    workspaceId: user.workspaceId || null,
+    userAgent: meta.userAgent,
+    ipAddress: meta.ip,
+    refreshTtlMs: refreshTtlMs(),
+  });
+  await pruneUserSessions(user._id, created.doc.familyId);
+  const accessToken = signAccessToken(user);
+  return {
+    accessToken,
+    token: accessToken,
+    csrfToken: created.csrfPlain,
+    refreshToken: created.refreshPlain,
+    user: user.toPublicJSON(),
+  };
+}
+
+async function register({ name, email, password, workspaceName, companyEmail }, meta = {}) {
   const normalizedEmail = String(email).trim().toLowerCase();
   const existing = await User.findOne({ email: normalizedEmail }).select('_id');
   if (existing) {
@@ -40,14 +115,14 @@ async function register({ name, email, password, workspaceName, companyEmail }) 
   workspace.createdBy = user._id;
   await workspace.save();
 
+  const session = await issueSession(user, meta);
   return {
-    token: signAccessToken(user),
-    user: user.toPublicJSON(),
+    ...session,
     workspace: workspace.toJSON(),
   };
 }
 
-async function login({ email, password }) {
+async function login({ email, password }, meta = {}) {
   const user = await User.findOne({ email: String(email).trim().toLowerCase() }).select('+password');
   if (!user || !(await user.comparePassword(password))) {
     throw new AppError(401, 'Invalid email or password', { code: 'INVALID_CREDENTIALS' });
@@ -73,11 +148,114 @@ async function login({ email, password }) {
   user.lastLoginAt = new Date();
   await user.save();
 
+  const session = await issueSession(user, meta);
   return {
-    token: signAccessToken(user),
-    user: user.toPublicJSON(),
+    ...session,
     workspace: workspace ? workspace.toJSON() : null,
   };
+}
+
+async function resolvePresentedToken(plainRefreshToken) {
+  if (!plainRefreshToken) {
+    throw new AppError(401, 'Refresh token is missing', { code: 'REFRESH_TOKEN_MISSING' });
+  }
+  const doc = await RefreshToken.findOne({ tokenHash: sha256Hex(plainRefreshToken) });
+  if (!doc) {
+    throw new AppError(401, 'Refresh token is invalid', { code: 'REFRESH_INVALID' });
+  }
+  if (doc.revokedAt) {
+    const graceMs = config.auth?.rotationGraceMs || 10000;
+    const rotatedAt = doc.rotationStartedAt || doc.revokedAt;
+    const withinGrace = doc.rotationStartedAt && Date.now() - rotatedAt.getTime() <= graceMs;
+    if (withinGrace) {
+      throw new AppError(409, 'A refresh is already in progress for this session', {
+        code: 'REFRESH_IN_PROGRESS',
+      });
+    }
+    await RefreshToken.revokeFamily(doc.familyId);
+    throw new AppError(401, 'Refresh token has already been used', {
+      code: 'TOKEN_REUSE_DETECTED',
+    });
+  }
+  if (doc.expiresAt <= new Date()) {
+    throw new AppError(401, 'Refresh token has expired', { code: 'REFRESH_EXPIRED' });
+  }
+  return doc;
+}
+
+async function refresh({ refreshCookie, csrfCookie, csrfHeader, userAgent, ip }) {
+  const doc = await resolvePresentedToken(refreshCookie);
+  verifyCsrf(doc, csrfCookie, csrfHeader);
+
+  const user = await User.findById(doc.userId);
+  if (!user || user.status !== 'Active') {
+    throw new AppError(401, 'Account is missing or inactive', { code: 'INACTIVE_ACCOUNT' });
+  }
+  if (doc.workspaceId) {
+    const workspace = await Workspace.findById(doc.workspaceId);
+    if (!workspace || workspace.status !== 'Active') {
+      throw new AppError(403, 'This workspace is suspended', { code: 'WORKSPACE_SUSPENDED' });
+    }
+  }
+
+  const now = new Date();
+  const claimed = await RefreshToken.findOneAndUpdate(
+    { _id: doc._id, revokedAt: null },
+    {
+      $set: {
+        revokedAt: now,
+        rotationStartedAt: now,
+        purgeAt: new Date(now.getTime() + RefreshToken.retentionMs),
+      },
+    },
+    { new: true },
+  );
+  if (!claimed) {
+    throw new AppError(409, 'A refresh is already in progress for this session', {
+      code: 'REFRESH_IN_PROGRESS',
+    });
+  }
+
+  const created = await RefreshToken.createSession({
+    userId: doc.userId,
+    workspaceId: doc.workspaceId || null,
+    familyId: doc.familyId,
+    userAgent,
+    ipAddress: ip,
+    refreshTtlMs: refreshTtlMs(),
+  });
+  await RefreshToken.updateOne(
+    { _id: claimed._id },
+    { $set: { rotatedTo: created.doc._id } },
+  );
+
+  const accessToken = signAccessToken(user);
+  return {
+    accessToken,
+    token: accessToken,
+    csrfToken: created.csrfPlain,
+    refreshToken: created.refreshPlain,
+  };
+}
+
+async function csrfBootstrap({ refreshCookie }) {
+  const doc = await resolvePresentedToken(refreshCookie);
+  const csrfPlain = newOpaqueToken();
+  await RefreshToken.updateOne(
+    { _id: doc._id, revokedAt: null },
+    { $set: { csrfTokenHash: sha256Hex(csrfPlain) } },
+  );
+  return { csrfToken: csrfPlain };
+}
+
+async function logout({ refreshCookie, csrfCookie, csrfHeader }) {
+  if (!refreshCookie) return;
+  const doc = await RefreshToken.findOne({ tokenHash: sha256Hex(refreshCookie) });
+  if (!doc) return;
+  if (!doc.revokedAt) {
+    verifyCsrf(doc, csrfCookie, csrfHeader);
+  }
+  await RefreshToken.revokeFamily(doc.familyId);
 }
 
 async function getCurrentUser(user) {
@@ -96,7 +274,9 @@ async function updateProfile(user, payload) {
     if (email !== user.email) {
       const existing = await User.findOne({ email, _id: { $ne: user._id } }).select('_id');
       if (existing) {
-        throw new AppError(409, 'That email address is already in use', { code: 'EMAIL_ALREADY_REGISTERED' });
+        throw new AppError(409, 'That email address is already in use', {
+          code: 'EMAIL_ALREADY_REGISTERED',
+        });
       }
       user.email = email;
     }
@@ -111,7 +291,9 @@ async function changePassword(user, currentPassword, newPassword) {
 
   const matches = await fullUser.comparePassword(currentPassword);
   if (!matches) {
-    throw new AppError(400, 'Current password is incorrect', { code: 'CURRENT_PASSWORD_INCORRECT' });
+    throw new AppError(400, 'Current password is incorrect', {
+      code: 'CURRENT_PASSWORD_INCORRECT',
+    });
   }
   const same = await fullUser.comparePassword(newPassword);
   if (same) {
@@ -126,4 +308,13 @@ async function changePassword(user, currentPassword, newPassword) {
   return { message: 'Password updated successfully' };
 }
 
-module.exports = { register, login, getCurrentUser, updateProfile, changePassword };
+module.exports = {
+  register,
+  login,
+  refresh,
+  logout,
+  csrfBootstrap,
+  getCurrentUser,
+  updateProfile,
+  changePassword,
+};

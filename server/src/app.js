@@ -5,6 +5,7 @@ const morgan = require('morgan');
 const mongoose = require('mongoose');
 const config = require('./config/env');
 const requestId = require('./middleware/requestId');
+const cookieParser = require('./middleware/cookies');
 const { mongoSanitize } = require('./utils/sanitize');
 const { apiLimiter } = require('./middleware/rateLimit');
 const { failure } = require('./utils/apiResponse');
@@ -37,6 +38,7 @@ app.use(
 );
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
+app.use(cookieParser);
 app.use(mongoSanitize);
 
 if (!config.isTest) {
@@ -118,6 +120,25 @@ app.use('/api/public', require('./routes/public.routes'));
 app.use('/api/team', require('./routes/team.routes'));
 app.use('/api/intelligence', require('./routes/intelligence.routes'));
 app.use('/api/admin', require('./routes/admin.routes'));
+
+// API v1 dual-mount - reuse exact same route modules
+app.use('/api/v1', apiLimiter);
+app.use('/api/v1/auth', require('./routes/auth.routes'));
+app.use('/api/v1/workspace', require('./routes/workspace.routes'));
+app.use('/api/v1/clients', require('./routes/client.routes'));
+app.use('/api/v1/domains', require('./routes/domain.routes'));
+app.use('/api/v1/monitoring', require('./routes/monitoring.routes'));
+app.use('/api/v1/dashboard', require('./routes/dashboard.routes'));
+app.use('/api/v1/renewals', require('./routes/renewal.routes'));
+app.use('/api/v1/notifications', require('./routes/notification.routes'));
+app.use('/api/v1/reports', require('./routes/report.routes'));
+app.use('/api/v1/audit-logs', require('./routes/audit.routes'));
+app.use('/api/v1/shares', require('./routes/share.routes'));
+app.use('/api/v1/public/shares', require('./routes/public-share.routes'));
+app.use('/api/v1/public', require('./routes/public.routes'));
+app.use('/api/v1/team', require('./routes/team.routes'));
+app.use('/api/v1/intelligence', require('./routes/intelligence.routes'));
+app.use('/api/v1/admin', require('./routes/admin.routes'));
 
 app.use(notFound);
 app.use(errorHandler);

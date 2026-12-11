@@ -365,6 +365,8 @@ export interface ApiRenewalReport {
 
 export interface ApiAuthResponse {
   token: string;
+  accessToken: string;
+  csrfToken: string;
   user: ApiUser;
   workspace: ApiWorkspace | null;
 }
@@ -376,10 +378,6 @@ export interface ApiMeResponse {
 
 export interface ApiWorkspaceResponse {
   workspace: ApiWorkspace;
-}
-
-export interface ApiTeamResponse {
-  team: ApiUser[];
 }
 
 export interface ApiMonitoringSummary {

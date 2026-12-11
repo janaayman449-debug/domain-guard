@@ -6,6 +6,7 @@ import { DataService } from '../../core/data.service';
 import { Domain, RenewalStatus } from '../../core/models';
 import { daysUntil, formatDate, formatDateTime, matches } from '../../core/utils';
 import { StatusBadgeComponent } from '../../components/status-badge/status-badge';
+import { DialogA11yDirective } from '../../core/dialog-a11y.directive';
 import { ToastService } from '../../core/toast.service';
 
 const NEXT_STATUS: Record<RenewalStatus, RenewalStatus[]> = {
@@ -26,7 +27,7 @@ const STATUS_HINTS: Record<RenewalStatus, string> = {
 
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink, StatusBadgeComponent],
+  imports: [FormsModule, RouterLink, StatusBadgeComponent, DialogA11yDirective],
   templateUrl: './renewals.html',
   styleUrl: './renewals.css'
 })

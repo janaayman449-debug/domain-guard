@@ -26,7 +26,6 @@ export class OverviewPageComponent implements OnInit {
   sslAtRisk = computed(() => this.domains().filter(d => ['Expiring Soon','Expired','Invalid','Unreachable'].includes(d.sslStatus)));
   sslExpired = computed(() => this.domains().filter(d => d.sslStatus === 'Expired'));
   sslExpiring = computed(() => this.domains().filter(d => d.sslStatus === 'Expiring Soon'));
-  sslValid = computed(() => this.domains().filter(d => d.sslStatus === 'Valid'));
   unread = computed(() => this.data.notificationsFor(this.auth.user()).filter(n => !n.read).length);
   upcoming = computed(() => this.domains().filter(d => d.expirationDate).sort((a,b)=>(a.expirationDate||'').localeCompare(b.expirationDate||'')).slice(0,5));
   recentNotifications = computed(() => this.data.notificationsFor(this.auth.user()).slice(0,5));

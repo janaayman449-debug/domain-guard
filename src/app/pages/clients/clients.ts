@@ -7,10 +7,11 @@ import type { ApiClientShare } from '../../core/api.types';
 import { Client } from '../../core/models';
 import { formatDate, formatDateTime, matches } from '../../core/utils';
 import { ToastService } from '../../core/toast.service';
+import { DialogA11yDirective } from '../../core/dialog-a11y.directive';
 
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, DialogA11yDirective],
   templateUrl: './clients.html',
   styleUrl: './clients.css'
 })

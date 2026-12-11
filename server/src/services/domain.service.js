@@ -73,6 +73,9 @@ function domainDto(doc, client = null) {
   object.lastSslCheckedAt = object.lastSslCheckedAt || null;
   object.lastSslMessage = object.lastSslMessage || '';
   object.lastSslErrorCode = object.lastSslErrorCode || '';
+  // Internal notification deduplication marker; keep the public domain contract
+  // unchanged.
+  delete object.sslUnreachableSince;
   return object;
 }
 
